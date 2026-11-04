@@ -334,7 +334,9 @@
 
       ctx.font = '700 ' + Math.round(9 * dpr) + 'px "Plus Jakarta Sans", sans-serif';
       ctx.fillStyle = isOk ? '#10B981' : '#EF4444';
-      ctx.fillText(isOk ? '✓ SUNRISE OK' : '⚠ VIOLATION', cx, cy + 14 * dpr);
+      var txtOk = (window.DualMarkI18n ? window.DualMarkI18n.t('meter.sunrise_ok') : '✓ SUNRISE OK');
+      var txtViol = (window.DualMarkI18n ? window.DualMarkI18n.t('meter.violation_badge') : '⚠ VIOLATION');
+      ctx.fillText(isOk ? txtOk : txtViol, cx, cy + 14 * dpr);
       ctx.restore();
 
       animFrame = requestAnimationFrame(render);

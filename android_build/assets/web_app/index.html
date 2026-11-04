@@ -189,7 +189,7 @@
             <span data-i18n="synth.proof_title">Dual-Code Packaging Proof</span>
             <span class="card-title-sub" data-i18n="synth.proof_sub">Legacy POS &amp; Sunrise 2027</span>
           </div>
-          <button type="button" id="tab1-clearance-pill" class="badge badge-emerald" style="cursor: pointer; border: none; font-size: 11px; padding: 4px 10px;" title="Click to open 50mm Die-Line Inspector">⚡ 52.4 mm (PASS: ≥ 50mm)</button>
+          <button type="button" id="tab1-clearance-pill" class="badge badge-emerald" style="cursor: pointer; border: none; font-size: 11px; padding: 4px 10px;" title="Click to open 50mm Die-Line Inspector" data-i18n-title="clearance.inspector_title"><span id="tab1-clearance-text">⚡ 52.4 mm (<span data-i18n="meter.pass">PASS: ≥ 50mm</span>)</span></button>
         </div>
 
         <div class="fused-proof-box">
@@ -398,7 +398,7 @@
           <div id="wrap-cylinder-controls" style="display: none; align-items: center; gap: 8px; flex: 1; justify-content: flex-end; min-width: 220px;">
             <label style="font-size: 11px; white-space: nowrap;">Diameter: <strong id="val-cylinder-diam" style="color: var(--cyan);">66 mm</strong></label>
             <input type="range" id="slider-cylinder-diam" min="30" max="150" value="66" style="width: 100px;">
-            <span id="badge-cylinder-3d-status" class="badge badge-cyan" style="font-size: 10px;">Δθ: 0° | ARC OK</span>
+            <span id="badge-cylinder-3d-status" class="badge badge-cyan" style="font-size: 10px;">Δθ: 0° | <span id="val-arc-status" data-i18n="clearance.arc_ok">ARC OK</span></span>
           </div>
         </div>
 
@@ -445,7 +445,7 @@
           <div id="iso-grading-results" style="display:none; background: var(--bg-secondary); border: 1px solid var(--border-color); border-radius: 10px; padding: 14px;">
             <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
               <span style="font-weight: 700; font-size: 13px;" data-i18n="clearance.iso_report_title">ISO/IEC Optical Grade Report</span>
-              <span id="iso-overall-grade-badge" class="badge badge-green" style="font-size: 14px; font-weight: 800;">GRADE A (4.0 / 4.0)</span>
+              <span id="iso-overall-grade-badge" class="badge badge-green" style="font-size: 14px; font-weight: 800;" data-i18n="iso.grade_a">GRADE A (4.0 / 4.0)</span>
             </div>
             <div id="iso-metrics-table-wrap" style="overflow-x: auto; font-size: 11px; font-family: var(--font-mono);"></div>
           </div>
@@ -462,7 +462,7 @@
         </div>
 
         <!-- Rules Table -->
-        <div style="overflow-x: auto;">
+        <div class="table-responsive">
           <table class="data-table" id="resolver-rules-table">
             <thead>
               <tr>
@@ -498,7 +498,7 @@
             <button class="btn btn-primary" id="btn-test-resolve" style="white-space: nowrap;" data-i18n="resolver.btn_resolve">⚡ Resolve</button>
             <button class="btn btn-secondary" id="btn-add-resolve-rule" style="white-space: nowrap;" data-i18n="resolver.btn_add_route">➕ Add Route</button>
           </div>
-          <div class="code-block" id="test-resolve-output" style="margin: 8px 0 0; padding: 8px 10px; font-size: 11px;">Target URL: https://brand.com/us/nutrition/almond-milk (Status: GEO_MATCH US)</div>
+          <div class="code-block" id="test-resolve-output" style="margin: 8px 0 0; padding: 8px 10px; font-size: 11px;" data-i18n="resolver.test_output_default">Target URL: https://brand.com/us/nutrition/almond-milk (Status: GEO_MATCH US)</div>
         </div>
 
         <!-- Fused Edge Deployment Hub -->
@@ -705,7 +705,7 @@
 
         <!-- Logged CTEs Table -->
         <h4 style="margin-bottom: 12px; font-size: 14px;" data-i18n="fsma.archived_records_title">Archived Chain-of-Custody Records</h4>
-        <div style="overflow-x: auto;">
+        <div class="table-responsive">
           <table class="data-table">
             <thead>
               <tr>
@@ -756,7 +756,7 @@
           <div style="background: var(--bg-secondary); border: 1px solid var(--border-color); border-radius: 10px; padding: 14px; margin-bottom: 14px;">
             <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
               <span style="font-size: 13px; font-weight: 700; color: var(--cyan);" data-i18n="exports.bwr_title">Prepress Vector Plates &amp; BWR Compensation</span>
-              <span id="prepress-bwr-readout" class="badge badge-cyan" style="font-family: var(--font-mono); font-size: 11px;">0 µm (Nominal)</span>
+              <span id="prepress-bwr-readout" class="badge badge-cyan" style="font-family: var(--font-mono); font-size: 11px;">0 µm (<span id="val-bwr-nominal" data-i18n="prepress.nominal">Nominal</span>)</span>
             </div>
 
             <div class="slider-wrap" style="margin: 6px 0 8px;">

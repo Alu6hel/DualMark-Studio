@@ -1284,7 +1284,7 @@
         statusSub.textContent = subPass;
         if (tab1Pill) {
           tab1Pill.className = 'badge badge-emerald';
-          tab1Pill.textContent = '⚡ ' + metrics.edgeDistanceMm + ' mm (PASS: ≥ 50mm)';
+          tab1Pill.textContent = '⚡ ' + metrics.edgeDistanceMm + ' mm (' + _t('meter.pass', null, 'PASS: ≥ 50mm') + ')';
         }
         if (lastComplianceState === false) {
           window.DualMarkAudio.successChime();
@@ -1298,7 +1298,7 @@
         statusSub.textContent = subFail;
         if (tab1Pill) {
           tab1Pill.className = 'badge badge-danger';
-          tab1Pill.textContent = '⚠ ' + metrics.edgeDistanceMm + ' mm (VIOLATION < 50mm)';
+          tab1Pill.textContent = '⚠ ' + metrics.edgeDistanceMm + ' mm (' + _t('meter.violation', null, 'VIOLATION < 50mm') + ')';
         }
         if (lastComplianceState === true) {
           window.DualMarkAudio.warningBuzz();
@@ -1363,7 +1363,7 @@
     // Connect Cylindrical Live Status into onUpdate
     window.clearanceInspector.onUpdate(function(metrics) {
       if (metrics.surfaceType === 'cylindrical' && badgeCylStatus) {
-        var statusLabel = metrics.losOccluded ? '✓ OCCLUDED (SAFE)' : (metrics.isCompliant ? 'ARC OK' : '⚠ COLLISION');
+        var statusLabel = metrics.losOccluded ? _t('clearance.occluded_safe', null, '✓ OCCLUDED (SAFE)') : (metrics.isCompliant ? _t('clearance.arc_ok', null, 'ARC OK') : _t('clearance.arc_collision', null, '⚠ COLLISION'));
         badgeCylStatus.textContent = 'Δθ: ' + metrics.deltaThetaDeg + '° | ' + statusLabel;
         badgeCylStatus.className = metrics.losOccluded ? 'badge badge-green' : (metrics.isCompliant ? 'badge badge-cyan' : 'badge badge-danger');
       }
@@ -2372,7 +2372,9 @@
       bwrSlider.addEventListener('input', function() {
         var val = parseInt(this.value, 10) || 0;
         if (window.DualMarkPrepress) window.DualMarkPrepress.setBwrMicrons(val);
-        bwrReadout.textContent = val + ' µm' + (val === 0 ? ' (Nominal)' : ' (Ink Spread Reduction)');
+        var nominalText = _t('prepress.nominal', null, 'Nominal');
+        var spreadText = _t('prepress.ink_spread_reduction', null, 'Ink Spread Reduction');
+        bwrReadout.textContent = val + ' µm' + (val === 0 ? ' (' + nominalText + ')' : ' (' + spreadText + ')');
       });
     }
 
@@ -2710,37 +2712,37 @@
         msg = '⚠ Zebra Printer OFFLINE: ' + status.error;
         if (pill) {
           pill.className = 'badge badge-danger';
-          pill.textContent = 'STATUS: OFFLINE';
+          pill.textContent = _t('zpl.status_offline', null, 'STATUS: OFFLINE');
         }
       } else if (status.paperOut) {
         msg = '⚠ Zebra Printer: PAPER OUT / MEDIA SENSOR ERROR';
         if (pill) {
           pill.className = 'badge badge-danger';
-          pill.textContent = 'PAPER OUT';
+          pill.textContent = _t('zpl.paper_out', null, 'PAPER OUT');
         }
       } else if (status.headOpen) {
         msg = '⚠ Zebra Printer: PRINTHEAD OPEN';
         if (pill) {
           pill.className = 'badge badge-danger';
-          pill.textContent = 'HEAD OPEN';
+          pill.textContent = _t('zpl.head_open', null, 'HEAD OPEN');
         }
       } else if (status.paused) {
         msg = '⚠ Zebra Printer: PRINTER PAUSED';
         if (pill) {
           pill.className = 'badge badge-amber';
-          pill.textContent = 'PAUSED';
+          pill.textContent = _t('zpl.paused', null, 'PAUSED');
         }
       } else if (status.ribbonOut) {
         msg = '⚠ Zebra Printer: RIBBON OUT';
         if (pill) {
           pill.className = 'badge badge-amber';
-          pill.textContent = 'RIBBON OUT';
+          pill.textContent = _t('zpl.ribbon_out', null, 'RIBBON OUT');
         }
       } else {
         msg = '✓ Zebra Host Status: ONLINE & READY (Paper OK)';
         if (pill) {
           pill.className = 'badge badge-emerald';
-          pill.textContent = 'STATUS: READY';
+          pill.textContent = _t('exports.zebra_status_ready', null, 'STATUS: READY');
         }
       }
       showToast(msg);
@@ -2897,8 +2899,37 @@
     // Check if running inside native Android wrapper
     if (window.DualMarkBridge && typeof window.DualMarkBridge.isNativeApp === 'function' && window.DualMarkBridge.isNativeApp()) {
       var badge = document.querySelector('.brand-badge');
-      if (badge) badge.textContent = 'ANDROID NATIVE PRO';
+      if (badge) badge.textContent = _t('badge.android_native_pro', null, 'ANDROID NATIVE PRO');
     }
+
+    // Refresh dynamic badges on locale change
+    window.addEventListener('dualmark:locale_changed', function() {
+      if (window.clearanceInspector) {
+        var m = window.clearanceInspector.getMetrics();
+        var tab1Pill = document.getElementById('tab1-clearance-pill');
+        if (tab1Pill) {
+          if (m.impossibleFit) {
+            tab1Pill.textContent = '⚠ <50mm';
+          } else if (m.isCompliant) {
+            tab1Pill.textContent = '⚡ ' + m.edgeDistanceMm + ' mm (' + _t('meter.pass', null, 'PASS: ≥ 50mm') + ')';
+          } else {
+            tab1Pill.textContent = '⚠ ' + m.edgeDistanceMm + ' mm (' + _t('meter.violation', null, 'VIOLATION < 50mm') + ')';
+          }
+        }
+      }
+      var bwrSlider = document.getElementById('prepress-bwr-slider');
+      var bwrReadout = document.getElementById('prepress-bwr-readout');
+      if (bwrSlider && bwrReadout) {
+        var val = parseInt(bwrSlider.value, 10) || 0;
+        var nominalText = _t('prepress.nominal', null, 'Nominal');
+        var spreadText = _t('prepress.ink_spread_reduction', null, 'Ink Spread Reduction');
+        bwrReadout.textContent = val + ' µm' + (val === 0 ? ' (' + nominalText + ')' : ' (' + spreadText + ')');
+      }
+      var badge = document.querySelector('.brand-badge');
+      if (badge && window.DualMarkBridge && typeof window.DualMarkBridge.isNativeApp === 'function' && window.DualMarkBridge.isNativeApp()) {
+        badge.textContent = _t('badge.android_native_pro', null, 'ANDROID NATIVE PRO');
+      }
+    });
   });
 
 })();
