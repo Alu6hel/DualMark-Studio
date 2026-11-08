@@ -100,7 +100,8 @@
     },
 
     addRecord: async function(cteData) {
-      cteData.id = 'CTE-' + Date.now().toString(36).toUpperCase();
+      this._seqCounter = (this._seqCounter || 0) + 1;
+      cteData.id = 'CTE-' + Date.now().toString(36).toUpperCase() + (this._seqCounter > 1 ? '-' + this._seqCounter : '');
       cteData.recordedAt = new Date().toISOString();
 
       // Merkle-style hash chaining with preceding record
@@ -131,7 +132,73 @@
 
     deleteRecord: function(id) {
       this.records = this.records.filter(function(r) { return r.id !== id; });
+      if (window.DualMarkDB && typeof window.DualMarkDB.delete === 'function') {
+        try { window.DualMarkDB.delete('fsma_records', id); } catch (e) {}
+      }
       this.save();
+    },
+
+    verifyLedgerChain: async function() {
+      var total = this.records.length;
+      if (total === 0) {
+        return { valid: true, totalRecords: 0, verifiedHashes: 0, signedRecords: 0, verifiedSignatures: 0, issues: [] };
+      }
+      var verifiedHashes = 0;
+      var signedRecords = 0;
+      var verifiedSignatures = 0;
+      var issues = [];
+
+      // Verify in chronological order (oldest -> newest)
+      var chronological = this.records.slice().reverse();
+      var expectedPrev = chronological[0].previousHash || 'GENESIS-BLOCK-0000000000000000';
+
+      for (var i = 0; i < chronological.length; i++) {
+        var rec = chronological[i];
+        var payloadForHash = JSON.stringify({
+          id: rec.id,
+          eventType: rec.eventType,
+          gtin: rec.gtin,
+          tlc: rec.tlc,
+          inputTlc: rec.inputTlc || '',
+          commodity: rec.commodity,
+          quantity: rec.quantity,
+          gln: rec.gln,
+          gps: rec.gps,
+          previousHash: rec.previousHash,
+          timestamp: rec.recordedAt
+        });
+        var recomputed = await computeSha256(payloadForHash);
+        if (recomputed === rec.sha256) {
+          verifiedHashes++;
+        } else {
+          issues.push(rec.id + ': SHA-256 hash mismatch');
+        }
+        if (i > 0 && rec.previousHash && rec.previousHash !== expectedPrev) {
+          issues.push(rec.id + ': Merkle link discontinuity');
+        }
+        expectedPrev = rec.sha256;
+
+        if (rec.signature) {
+          signedRecords++;
+          if (typeof this.verifyRecordSignature === 'function') {
+            var sigRes = await this.verifyRecordSignature(rec.id);
+            if (sigRes && sigRes.verified) {
+              verifiedSignatures++;
+            } else {
+              issues.push(rec.id + ': Invalid ECDSA P-256 signature');
+            }
+          }
+        }
+      }
+
+      return {
+        valid: issues.length === 0,
+        totalRecords: total,
+        verifiedHashes: verifiedHashes,
+        signedRecords: signedRecords,
+        verifiedSignatures: verifiedSignatures,
+        issues: issues
+      };
     },
 
     // Standalone PDF Generator (Creates standard PDF syntax with embedded image and text)

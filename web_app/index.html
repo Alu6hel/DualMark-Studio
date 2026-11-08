@@ -179,6 +179,16 @@
             <span data-i18n="synth.preset_shipper">Master Shipper</span>
             <span class="preset-badge">ITF-14</span>
           </button>
+          <button class="preset-pill" id="preset-produce">
+            <span>🥑</span>
+            <span data-i18n="synth.preset_produce">Fresh Produce</span>
+            <span class="preset-badge">EAN-13 + QR</span>
+          </button>
+          <button class="preset-pill" id="preset-cosmetics">
+            <span>💄</span>
+            <span data-i18n="synth.preset_cosmetics">Cosmetics Line</span>
+            <span class="preset-badge">DotCode</span>
+          </button>
         </div>
       </div>
 
@@ -212,6 +222,7 @@
           <button class="btn btn-secondary btn-sm" id="btn-1d-svg" data-i18n="synth.btn_1d_svg">💾 1D SVG</button>
           <button class="btn btn-secondary btn-sm" id="btn-1d-png" data-i18n="synth.btn_1d_png">🖼️ 1D PNG</button>
           <button class="btn btn-emerald btn-sm" id="btn-2d-svg" data-i18n="synth.btn_2d_svg">💾 2D SVG</button>
+          <button class="btn btn-secondary btn-sm" id="btn-2d-png" data-i18n="synth.btn_2d_png">🖼️ 2D PNG</button>
           <button class="btn btn-secondary btn-sm" id="btn-2d-copy" data-i18n="synth.btn_2d_copy">📋 Copy URI</button>
           <button class="btn btn-primary btn-sm" id="btn-gs1-conformance" data-i18n="synth.btn_gs1_audit">✓ GS1 Audit</button>
           <button class="btn btn-secondary btn-sm" id="btn-export-pim" data-i18n="synth.btn_pim">📦 PIM</button>
@@ -335,9 +346,34 @@
         </div>
 
         <!-- GS1 Digital Link Live Preview -->
-        <div class="form-group" style="margin-bottom: 0;">
+        <div class="form-group" style="margin-bottom: 10px;">
           <label style="font-size: 10px;" data-i18n="synth.uri_label">GS1 Digital Link URI</label>
           <div class="code-block" id="synth-2d-uri-preview" style="margin: 4px 0 0; padding: 8px 10px; font-size: 11px;">https://id.brand.com/01/00812345678901/10/LOT-2026-X/21/SN-94021?17=271231&amp;3102=001500</div>
+        </div>
+
+        <!-- GS1 Human Readable Interpretation (HRI) Live Preview -->
+        <div class="form-group" style="margin-bottom: 12px;">
+          <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap;">
+            <label style="font-size: 10px; margin: 0;" data-i18n="synth.hri_label">GS1 Human-Readable (HRI) Element String</label>
+            <button type="button" class="btn btn-secondary btn-sm" id="btn-copy-hri" style="padding: 2px 8px; font-size: 10px;" data-i18n="synth.btn_copy_hri">📋 Copy HRI</button>
+          </div>
+          <div class="code-block" id="synth-2d-hri-preview" style="margin: 4px 0 0; padding: 7px 10px; font-size: 11px; color: var(--emerald);">(01) 00812345678901 (10) LOT-2026-X (21) SN-94021 (17) 271231 (3102) 001500</div>
+        </div>
+
+        <!-- Saved SKU Profiles Manager -->
+        <div style="background: var(--bg-secondary); border: 1px solid var(--border-color); border-radius: 8px; padding: 10px 12px;">
+          <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 6px;">
+            <span style="font-size: 10.5px; font-weight: 700; color: var(--cyan); text-transform: uppercase;" data-i18n="synth.sku_vault_title">💾 Saved Packaging SKU Profiles</span>
+            <button type="button" class="btn btn-outline btn-sm" id="btn-reset-sku-defaults" style="padding: 2px 8px; font-size: 10px;" data-i18n="synth.btn_reset_sku">↺ Reset Defaults</button>
+          </div>
+          <div style="display: flex; gap: 6px; align-items: center; flex-wrap: wrap;">
+            <select id="select-saved-sku" style="flex: 1 1 160px; min-width: 0; font-size: 11.5px; padding: 6px 8px;">
+              <option value="" data-i18n="synth.sku_select_placeholder">— Select Saved SKU Profile —</option>
+            </select>
+            <input type="text" id="input-sku-profile-name" placeholder="SKU Name (e.g. Almond 32oz)" data-i18n-placeholder="synth.sku_name_placeholder" style="flex: 1 1 140px; min-width: 0; font-size: 11.5px; padding: 6px 8px;">
+            <button type="button" class="btn btn-emerald btn-sm" id="btn-save-sku-profile" style="padding: 6px 10px; font-size: 11px;" data-i18n="synth.btn_save_sku">💾 Save SKU</button>
+            <button type="button" class="btn btn-danger btn-sm" id="btn-delete-sku-profile" style="padding: 6px 9px; font-size: 11px;" title="Delete Selected Profile">✕</button>
+          </div>
         </div>
       </div>
 
@@ -366,7 +402,7 @@
           <span class="badge badge-cyan" data-i18n="clearance.badge_auditor">SUNRISE 2027 AUDITOR</span>
         </div>
 
-        <div style="display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between; margin-bottom: 12px;">
+        <div style="display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between; margin-bottom: 10px;">
           <div style="flex: 1; min-width: 170px;">
             <select id="clearance-preset" style="font-size: 12px; padding: 7px 10px;">
               <option value="snack" selected data-i18n="clearance.preset_snack">Snack Bar (150 x 55 mm)</option>
@@ -374,9 +410,10 @@
               <option value="bottle" data-i18n="clearance.preset_bottle">Bottle Label (180 x 85 mm)</option>
               <option value="pharma" data-i18n="clearance.preset_pharma">Pharma Carton (90 x 50 mm)</option>
               <option value="retail_box" data-i18n="clearance.preset_carton">Folding Carton (220 x 160 mm)</option>
+              <option value="custom" data-i18n="clearance.preset_custom">Custom Die-Line (W × H mm)</option>
             </select>
           </div>
-          <div style="display: flex; gap: 6px; align-items: center;">
+          <div style="display: flex; gap: 6px; align-items: center; flex-wrap: wrap;">
             <button class="btn btn-primary btn-sm" id="btn-snap-50mm" style="padding: 7px 12px;" data-i18n="clearance.btn_snap">⚡ Snap 50mm</button>
             <div class="btn-group">
               <button class="btn" id="btn-zoom-out" title="Zoom Out" style="padding: 7px 10px;" data-i18n-title="clearance.btn_zoom_out">🔍−</button>
@@ -384,6 +421,15 @@
               <button class="btn" id="btn-zoom-in" title="Zoom In" style="padding: 7px 10px;" data-i18n-title="clearance.btn_zoom_in">🔍+</button>
             </div>
           </div>
+        </div>
+
+        <!-- Custom Physical Die-Line Width x Height Controls -->
+        <div style="display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-bottom: 10px; background: var(--bg-secondary); border: 1px solid var(--border-color); border-radius: 8px; padding: 6px 10px;">
+          <span style="font-size: 10.5px; font-weight: 700; color: var(--text-secondary);" data-i18n="clearance.custom_dims_label">DIE-LINE (MM):</span>
+          <input type="number" id="clearance-custom-w" class="mono-input" value="150" min="50" max="600" style="width: 72px; padding: 5px 7px; font-size: 11.5px;" title="Width (mm)">
+          <span style="font-size: 11px; color: var(--text-muted);">×</span>
+          <input type="number" id="clearance-custom-h" class="mono-input" value="55" min="30" max="400" style="width: 72px; padding: 5px 7px; font-size: 11.5px;" title="Height (mm)">
+          <button type="button" class="btn btn-secondary btn-sm" id="btn-apply-custom-dims" style="padding: 5px 10px; font-size: 11px;" data-i18n="clearance.btn_apply_dims">✓ Apply Size</button>
         </div>
 
         <!-- Packaging Geometry Curvature Mode -->
@@ -405,6 +451,25 @@
         <!-- Interactive Die-Line Canvas Stage with Touch & Pinch Zoom -->
         <div class="die-line-stage">
           <canvas id="canvas-clearance"></canvas>
+        </div>
+
+        <!-- Glove-Friendly Precision Micro-Nudge Bar (1mm / 5mm) -->
+        <div style="display: flex; flex-wrap: wrap; gap: 6px; align-items: center; justify-content: space-between; margin-top: 10px; background: var(--bg-secondary); border: 1px solid var(--border-color); border-radius: 8px; padding: 7px 10px;">
+          <div style="display: flex; gap: 6px; align-items: center; flex-wrap: wrap;">
+            <span style="font-size: 10.5px; font-weight: 700; color: var(--text-secondary);" data-i18n="clearance.nudge_label">PRECISION NUDGE:</span>
+            <div class="btn-group">
+              <button type="button" class="btn active" id="nudge-target-2d" style="padding: 5px 9px; font-size: 11px;">2D Matrix</button>
+              <button type="button" class="btn" id="nudge-target-1d" style="padding: 5px 9px; font-size: 11px;">1D POS</button>
+            </div>
+          </div>
+          <div style="display: flex; gap: 4px; align-items: center; flex-wrap: wrap;">
+            <button type="button" class="btn btn-secondary btn-sm" id="btn-nudge-left-5" style="padding: 5px 8px; font-size: 11px;">◀ -5</button>
+            <button type="button" class="btn btn-secondary btn-sm" id="btn-nudge-left-1" style="padding: 5px 8px; font-size: 11px;">◀ -1</button>
+            <button type="button" class="btn btn-secondary btn-sm" id="btn-nudge-up-1" style="padding: 5px 8px; font-size: 11px;">▲</button>
+            <button type="button" class="btn btn-secondary btn-sm" id="btn-nudge-down-1" style="padding: 5px 8px; font-size: 11px;">▼</button>
+            <button type="button" class="btn btn-secondary btn-sm" id="btn-nudge-right-1" style="padding: 5px 8px; font-size: 11px;">+1 ▶</button>
+            <button type="button" class="btn btn-secondary btn-sm" id="btn-nudge-right-5" style="padding: 5px 8px; font-size: 11px;">+5 ▶</button>
+          </div>
         </div>
 
         <!-- Rive Dynamic 50mm Optical Compliance Dial & Real-time Status Meter -->
@@ -480,19 +545,87 @@
           </table>
         </div>
 
+        <!-- Collapsible Custom Route Rule Builder / Editor -->
+        <button type="button" class="accordion-toggle" id="btn-toggle-route-builder" style="margin-top: 10px;">
+          <span data-i18n="resolver.route_builder_btn">🛠️ Custom Edge Route &amp; Geo-Redirect Builder</span>
+          <span class="accordion-arrow" id="accordion-route-arrow">▾</span>
+        </button>
+        <div id="body-route-builder" style="display: none; padding: 12px; background: var(--bg-secondary); border: 1px solid var(--border-color); border-radius: 8px; margin-bottom: 10px;">
+          <div class="form-row-2col">
+            <div class="form-group" style="margin-bottom: 0;">
+              <div style="display: flex; justify-content: space-between; align-items: center;">
+                <label style="font-size: 10.5px;" data-i18n="resolver.lbl_sku_title">SKU / Product Name</label>
+                <button type="button" class="btn btn-secondary btn-sm" id="btn-route-pull-tab1" style="padding: 1px 6px; font-size: 9.5px;" data-i18n="resolver.btn_pull_tab1">⚡ Pull Tab 1</button>
+              </div>
+              <input type="text" id="route-sku-title" placeholder="e.g. Organic Cold-Pressed Juice" data-i18n-placeholder="resolver.ph_sku_title" style="font-size: 12px; padding: 7px 10px;">
+            </div>
+            <div class="form-group" style="margin-bottom: 0;">
+              <label style="font-size: 10.5px;" data-i18n="resolver.th_gtin">GTIN-14</label>
+              <input type="text" id="route-gtin" class="mono-input" placeholder="00812345678901" style="font-size: 12px; padding: 7px 10px;">
+            </div>
+          </div>
+          <div class="form-row-2col">
+            <div class="form-group" style="margin-bottom: 0;">
+              <label style="font-size: 10.5px;" data-i18n="resolver.lbl_lot_filter">Lot Filter (* = All)</label>
+              <input type="text" id="route-lot" class="mono-input" value="*" style="font-size: 12px; padding: 7px 10px;">
+            </div>
+            <div class="form-group" style="margin-bottom: 0;">
+              <label style="font-size: 10.5px;" data-i18n="resolver.lbl_serial_filter">Serial Range (* or SN-1..SN-9)</label>
+              <input type="text" id="route-serial" class="mono-input" value="*" style="font-size: 12px; padding: 7px 10px;">
+            </div>
+          </div>
+          <div class="form-row-2col">
+            <div class="form-group" style="margin-bottom: 0;">
+              <label style="font-size: 10.5px;" data-i18n="resolver.lbl_default_url">Default Product Landing URL</label>
+              <input type="text" id="route-default-url" class="mono-input" placeholder="https://brand.com/products/item" style="font-size: 12px; padding: 7px 10px;">
+            </div>
+            <div class="form-group" style="margin-bottom: 0;">
+              <label style="font-size: 10.5px;" data-i18n="resolver.lbl_recall_url">Emergency Recall Notice URL</label>
+              <input type="text" id="route-recall-url" class="mono-input" placeholder="https://safety.brand.com/recall-alert" style="font-size: 12px; padding: 7px 10px;">
+            </div>
+          </div>
+          <div class="form-row-2col" style="margin-bottom: 0;">
+            <div class="form-group" style="margin-bottom: 0;">
+              <label style="font-size: 10.5px;" data-i18n="resolver.lbl_geo_country">Geo Country Code</label>
+              <select id="route-geo-country" style="font-size: 12px; padding: 7px 10px;">
+                <option value="US" selected>US (United States)</option>
+                <option value="FR">FR (France)</option>
+                <option value="DE">DE (Germany)</option>
+                <option value="JP">JP (Japan)</option>
+                <option value="UK">UK (United Kingdom)</option>
+                <option value="CA">CA (Canada)</option>
+                <option value="IN">IN (India)</option>
+              </select>
+            </div>
+            <div class="form-group" style="margin-bottom: 0;">
+              <label style="font-size: 10.5px;" data-i18n="resolver.lbl_geo_url">Geo-Targeted Redirect URL</label>
+              <input type="text" id="route-geo-url" class="mono-input" placeholder="https://brand.com/us/item" style="font-size: 12px; padding: 7px 10px;">
+            </div>
+          </div>
+          <input type="hidden" id="route-editing-id" value="">
+        </div>
+
         <!-- Resolution Live Tester -->
-        <div style="background: var(--bg-secondary); border: 1px solid var(--border-color); border-radius: 8px; padding: 12px; margin-top: 14px;">
+        <div style="background: var(--bg-secondary); border: 1px solid var(--border-color); border-radius: 8px; padding: 12px; margin-top: 10px;">
           <div style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap;">
-            <div style="flex: 1; min-width: 140px;">
+            <div style="flex: 1 1 135px; min-width: 0;">
               <input type="text" id="test-resolve-gtin" class="mono-input" value="00812345678901" placeholder="Test GTIN" data-i18n-placeholder="resolver.placeholder_gtin">
             </div>
-            <div style="flex: 1; min-width: 130px;">
+            <div style="flex: 1 1 100px; min-width: 0;">
+              <input type="text" id="test-resolve-lot" class="mono-input" placeholder="Lot (opt)" data-i18n-placeholder="resolver.ph_test_lot">
+            </div>
+            <div style="flex: 1 1 100px; min-width: 0;">
+              <input type="text" id="test-resolve-serial" class="mono-input" placeholder="Serial (opt)" data-i18n-placeholder="resolver.ph_test_serial">
+            </div>
+            <div style="flex: 1 1 125px; min-width: 0;">
               <select id="test-resolve-country">
                 <option value="US" selected>US (United States)</option>
                 <option value="FR">FR (France)</option>
                 <option value="DE">DE (Germany)</option>
                 <option value="JP">JP (Japan)</option>
                 <option value="UK">UK (United Kingdom)</option>
+                <option value="CA">CA (Canada)</option>
+                <option value="IN">IN (India)</option>
               </select>
             </div>
             <button class="btn btn-primary" id="btn-test-resolve" style="white-space: nowrap;" data-i18n="resolver.btn_resolve">⚡ Resolve</button>
@@ -536,6 +669,7 @@
             <label class="btn btn-secondary glove-touch-btn" style="cursor: pointer; margin: 0;">
               <span data-i18n="scanner.btn_upload">📁 Upload</span> <input type="file" id="input-scan-file" accept="image/*" style="display:none;">
             </label>
+            <button class="btn btn-emerald glove-touch-btn" id="btn-scan-active-proof" data-i18n="scanner.btn_scan_proof">🧪 Verify Tab 1 Proof</button>
           </div>
 
           <div style="margin-top: 8px; display: flex; align-items: center; gap: 8px;">
@@ -546,6 +680,15 @@
           <div style="margin-top: 10px;">
             <label style="font-size: 10px;" data-i18n="scanner.decoded_title">Decoded Payload</label>
             <div class="code-block" id="scan-decoded-result" style="margin: 4px 0 0; padding: 8px 10px; font-size: 11px;" data-i18n="scanner.awaiting_acquisition">Awaiting optical acquisition...</div>
+          </div>
+
+          <!-- Recent Scans History Strip -->
+          <div id="scan-history-wrap" style="display: none; margin-top: 10px; background: var(--bg-secondary); border: 1px solid var(--border-color); border-radius: 8px; padding: 8px 10px;">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
+              <span style="font-size: 10px; font-weight: 700; color: var(--cyan); text-transform: uppercase;" data-i18n="scanner.history_title">🕒 Recent Optical Scans</span>
+              <button type="button" class="btn btn-outline btn-sm" id="btn-clear-scan-history" style="padding: 1px 6px; font-size: 9.5px;" data-i18n="scanner.btn_clear_history">Clear</button>
+            </div>
+            <div id="scan-history-list" style="display: flex; flex-direction: column; gap: 6px; max-height: 120px; overflow-y: auto;"></div>
           </div>
 
           <!-- 1-Tap "Scan-to-CTE" Quick Action Pipeline -->
@@ -585,8 +728,11 @@
               <label class="btn btn-secondary" style="cursor: pointer; margin: 0;">
                 <span data-i18n="scanner.btn_load_photo">📁 Load Photo</span> <input type="file" id="input-dewarp-file" accept="image/*" style="display:none;">
               </label>
+              <button type="button" class="btn btn-secondary" id="btn-load-demo-dewarp" data-i18n="scanner.btn_demo_doc">🧪 Demo Label</button>
               <button class="btn btn-secondary" id="btn-autodetect-corners" title="Auto-detect quad corners using Canny & Sobel gradient analysis" data-i18n="scanner.btn_autodetect" data-i18n-title="scanner.btn_autodetect_tooltip">🎯 Auto-Detect Corners</button>
               <button class="btn btn-emerald" id="btn-flatten-dewarp" data-i18n="scanner.btn_flatten">⚡ Flatten &amp; Binarize</button>
+              <button type="button" class="btn btn-secondary" id="btn-restore-dewarp" style="display: none;" data-i18n="scanner.btn_restore_corners">↺ Corners</button>
+              <button type="button" class="btn btn-primary" id="btn-save-dewarp" style="display: none;" data-i18n="scanner.btn_save_scan">💾 Save Scan</button>
             </div>
           </div>
 
@@ -598,6 +744,7 @@
                 <input type="range" id="cyl-radius-slider" min="15" max="80" value="33" style="width: 100%;">
               </div>
               <button class="btn btn-secondary" id="btn-unroll-cylindrical" style="white-space: nowrap;" data-i18n="scanner.btn_unroll">🔄 Unroll</button>
+              <button type="button" class="btn btn-primary" id="btn-save-unrolled" style="display: none; white-space: nowrap;" data-i18n="scanner.btn_save_unrolled">💾 Save Unrolled</button>
             </div>
             <div id="cyl-unroll-preview-wrap" style="display:none; margin-top: 10px; text-align: center;">
               <canvas id="canvas-cyl-unroll" style="max-width: 100%; max-height: 140px; border-radius: 6px; border: 1px solid var(--border-color);"></canvas>
@@ -618,7 +765,10 @@
 
         <!-- New CTE Form -->
         <div style="background: var(--bg-secondary); border: 1px solid var(--border-color); border-radius: 10px; padding: 14px; margin-bottom: 14px;">
-          <h4 style="margin-bottom: 10px; font-size: 13px; color: var(--emerald);" data-i18n="fsma.record_cte_title">+ Record Critical Tracking Event (CTE)</h4>
+          <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 10px;">
+            <h4 style="margin: 0; font-size: 13px; color: var(--emerald);" data-i18n="fsma.record_cte_title">+ Record Critical Tracking Event (CTE)</h4>
+            <button type="button" class="btn btn-secondary btn-sm" id="btn-fsma-pull-tab1" style="padding: 4px 10px; font-size: 11px;" data-i18n="fsma.btn_pull_tab1">⚡ Pull Tab 1 SKU</button>
+          </div>
           <div class="grid-2">
             <div>
               <div class="form-group">
@@ -692,7 +842,15 @@
                 <small style="display: block; font-size: 10px; color: var(--text-secondary);" data-i18n="fsma.dossier_sub">SHA-256 Chain-of-Custody Cryptographic Ledger</small>
               </div>
             </div>
-            <button class="btn btn-secondary btn-sm" id="btn-sign-part11" style="padding: 4px 10px; font-size: 11px;" data-i18n="fsma.btn_part11">✍️ 21 CFR Part 11 Sign</button>
+            <div style="display: flex; gap: 6px; flex-wrap: wrap;">
+              <button type="button" class="btn btn-outline btn-sm" id="btn-verify-fsma-chain" style="padding: 4px 10px; font-size: 11px;" data-i18n="fsma.btn_verify_chain">🔒 Verify Chain</button>
+              <button class="btn btn-secondary btn-sm" id="btn-sign-part11" style="padding: 4px 10px; font-size: 11px;" data-i18n="fsma.btn_part11">✍️ 21 CFR Part 11 Sign</button>
+            </div>
+          </div>
+          <!-- Auditor Signer Credentials for 21 CFR Part 11 -->
+          <div style="display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 8px;">
+            <input type="text" id="part11-auditor-name" value="Quality Assurance Director" placeholder="Signer Name" data-i18n-placeholder="fsma.ph_auditor_name" style="flex: 1 1 160px; min-width: 0; font-size: 11.5px; padding: 6px 8px;">
+            <input type="text" id="part11-auditor-title" value="Reviewer &amp; Compliance Officer" placeholder="Role / Title" data-i18n-placeholder="fsma.ph_auditor_title" style="flex: 1 1 160px; min-width: 0; font-size: 11.5px; padding: 6px 8px;">
           </div>
           <div class="tool-bar" style="margin-top: 0;">
             <button class="btn btn-primary" id="btn-export-fda-csv" data-i18n="fsma.btn_csv">📊 FDA CSV</button>
@@ -704,7 +862,10 @@
         </div>
 
         <!-- Logged CTEs Table -->
-        <h4 style="margin-bottom: 12px; font-size: 14px;" data-i18n="fsma.archived_records_title">Archived Chain-of-Custody Records</h4>
+        <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 10px;">
+          <h4 style="margin: 0; font-size: 14px;" data-i18n="fsma.archived_records_title">Archived Chain-of-Custody Records</h4>
+          <input type="text" id="fsma-search-input" placeholder="🔍 Filter by TLC, GTIN, or Type..." data-i18n-placeholder="fsma.ph_search_ledger" style="max-width: 240px; flex: 1 1 180px; font-size: 11.5px; padding: 6px 10px;">
+        </div>
         <div class="table-responsive">
           <table class="data-table">
             <thead>
@@ -763,6 +924,15 @@
               <span style="font-size: 10px; color: var(--text-secondary); font-family: var(--font-mono);">-100 µm</span>
               <input type="range" id="prepress-bwr-slider" min="-100" max="0" step="5" value="0">
               <span style="font-size: 10px; color: var(--text-secondary); font-family: var(--font-mono);">0 µm</span>
+            </div>
+
+            <!-- 1-Tap Flexo / Offset Substrate BWR Presets -->
+            <div style="display: flex; gap: 6px; flex-wrap: wrap; align-items: center; margin-bottom: 8px;">
+              <span style="font-size: 10px; font-weight: 700; color: var(--text-muted);" data-i18n="exports.bwr_substrate_label">SUBSTRATE:</span>
+              <button type="button" class="btn btn-secondary btn-sm bwr-preset-btn" data-bwr="0" style="padding: 3px 8px; font-size: 10.5px;" data-i18n="exports.bwr_coated">0 µm Coated</button>
+              <button type="button" class="btn btn-secondary btn-sm bwr-preset-btn" data-bwr="-35" style="padding: 3px 8px; font-size: 10.5px;" data-i18n="exports.bwr_film">-35 µm Film</button>
+              <button type="button" class="btn btn-secondary btn-sm bwr-preset-btn" data-bwr="-55" style="padding: 3px 8px; font-size: 10.5px;" data-i18n="exports.bwr_carton">-55 µm Carton</button>
+              <button type="button" class="btn btn-secondary btn-sm bwr-preset-btn" data-bwr="-80" style="padding: 3px 8px; font-size: 10.5px;" data-i18n="exports.bwr_corrugated">-80 µm Corrugated</button>
             </div>
 
             <div class="tool-bar" style="margin-top: 8px;">
@@ -829,9 +999,13 @@
               <div style="flex: 2; min-width: 150px;">
                 <input type="text" id="bt-printer-mac" class="mono-input" value="00:11:22:33:AA:BB" placeholder="Bluetooth MAC (e.g. Zebra ZQ)" style="font-size: 11px; padding: 6px 8px;" data-i18n-placeholder="exports.bt_mac_placeholder">
               </div>
+              <button type="button" class="btn btn-outline btn-sm" id="btn-load-bonded-bt" style="white-space: nowrap; padding: 6px 10px;" data-i18n="exports.btn_paired_bt">📲 Paired BT</button>
               <button class="btn btn-secondary btn-sm" id="btn-send-bt-spp" style="white-space: nowrap; padding: 6px 12px;" data-i18n="exports.btn_send_spp">📱 Send BT SPP</button>
               <button class="btn btn-emerald btn-sm" id="btn-scan-ble-printers" data-i18n="exports.btn_scan_ble" style="white-space: nowrap; padding: 6px 12px;">🔍 Scan BLE</button>
               <button class="btn btn-primary btn-sm" id="btn-send-ble-gatt" style="white-space: nowrap; padding: 6px 12px; display: none;" data-i18n="exports.btn_send_ble">⚡ Send BLE</button>
+            </div>
+            <div id="bonded-bt-container" style="display:none; margin-top: 6px; font-size: 11px;">
+              <select id="select-bonded-bt" class="mono-input" style="font-size: 11px; padding: 4px 8px; width: 100%;"></select>
             </div>
             <div id="ble-printers-container" style="display:none; margin-top: 6px; font-size: 11px;">
               <select id="select-ble-discovered" class="mono-input" style="font-size: 11px; padding: 4px 8px; width: 100%;"></select>
@@ -845,6 +1019,13 @@
             <div class="card-title" style="margin-bottom: 8px; padding-bottom: 6px;">
               <span data-i18n="exports.batch_title">Batch CSV Multi-SKU Synthesis</span>
               <span class="badge badge-emerald" data-i18n="exports.batch_badge_zip">ZIP ARCHIVE</span>
+            </div>
+
+            <div style="display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 8px;">
+              <label class="btn btn-secondary btn-sm" style="cursor: pointer; margin: 0;">
+                <span data-i18n="exports.btn_import_csv">📁 Import CSV</span> <input type="file" id="input-batch-csv-file" accept=".csv,text/csv,text/plain" style="display:none;">
+              </label>
+              <button type="button" class="btn btn-outline btn-sm" id="btn-batch-sample-csv" data-i18n="exports.btn_sample_csv">📥 Load Sample 5-SKU CSV</button>
             </div>
 
             <div class="form-group" style="margin-bottom: 8px;">
@@ -986,9 +1167,27 @@
         </div>
       </div>
 
-      <div class="btn-row" style="justify-content: flex-end; gap: 10px;">
-        <button type="button" class="btn btn-secondary" id="btn-export-cancel" style="padding: 8px 16px;" data-i18n="modal_export.cancel_btn">✕ Cancel</button>
-        <button type="button" class="btn btn-emerald" id="btn-export-confirm" style="padding: 8px 18px; font-weight: 700;" data-i18n="modal_export.confirm_btn">✓ Confirm &amp; Save</button>
+      <div class="btn-row" style="justify-content: flex-end; gap: 8px;">
+        <button type="button" class="btn btn-secondary" id="btn-export-cancel" style="padding: 8px 14px;" data-i18n="modal_export.cancel_btn">✕ Cancel</button>
+        <button type="button" class="btn btn-primary" id="btn-export-share" style="padding: 8px 14px; font-weight: 700;" data-i18n="modal_export.share_btn">📤 Share</button>
+        <button type="button" class="btn btn-emerald" id="btn-export-confirm" style="padding: 8px 16px; font-weight: 700;" data-i18n="modal_export.confirm_btn">✓ Confirm &amp; Save</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Offline In-App Legal Document Reader & Self-Service Data Purge Modal -->
+  <div id="modal-legal-reader" class="modal-overlay" style="display: none; z-index: 250;">
+    <div class="modal-card" style="max-width: 640px; width: 94%;">
+      <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; border-bottom: 1px solid var(--border-color); padding-bottom: 8px; gap: 8px;">
+        <div>
+          <span class="badge badge-cyan" style="font-size: 10px; font-weight: bold;" data-i18n="modal_legal.badge">STANDARDS &amp; REGULATORY NOTICE</span>
+          <h3 id="legal-reader-title" style="margin: 4px 0 0; font-size: 16px; font-weight: 800;">Privacy Policy</h3>
+        </div>
+        <button type="button" class="icon-btn" id="btn-close-legal-reader" title="Close">✕</button>
+      </div>
+      <div id="legal-reader-body" style="max-height: 55vh; overflow-y: auto; font-size: 12.5px; color: var(--text-secondary); line-height: 1.6; padding-right: 4px;"></div>
+      <div class="btn-row" style="justify-content: flex-end; margin-top: 14px;">
+        <button type="button" class="btn btn-primary btn-sm" id="btn-done-legal-reader" data-i18n="modal_legal.btn_close_doc">Close Document</button>
       </div>
     </div>
   </div>

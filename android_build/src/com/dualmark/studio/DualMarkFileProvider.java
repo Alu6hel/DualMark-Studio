@@ -47,9 +47,19 @@ public class DualMarkFileProvider extends ContentProvider {
     @Override
     public String getType(Uri uri) {
         String path = uri.getPath();
-        if (path != null && path.endsWith(".pdf")) return "application/pdf";
-        if (path != null && path.endsWith(".png")) return "image/png";
-        if (path != null && path.endsWith(".svg")) return "image/svg+xml";
+        if (path == null) return "application/octet-stream";
+        String lower = path.toLowerCase();
+        if (lower.endsWith(".pdf")) return "application/pdf";
+        if (lower.endsWith(".png")) return "image/png";
+        if (lower.endsWith(".jpg") || lower.endsWith(".jpeg")) return "image/jpeg";
+        if (lower.endsWith(".svg")) return "image/svg+xml";
+        if (lower.endsWith(".zip")) return "application/zip";
+        if (lower.endsWith(".csv")) return "text/csv";
+        if (lower.endsWith(".json") || lower.endsWith(".jsonld")) return "application/json";
+        if (lower.endsWith(".xml")) return "application/xml";
+        if (lower.endsWith(".eps") || lower.endsWith(".ps")) return "application/postscript";
+        if (lower.endsWith(".sql") || lower.endsWith(".zpl") || lower.endsWith(".conf") || lower.endsWith(".txt") || lower.endsWith(".js")) return "text/plain";
+        if (lower.endsWith(".html")) return "text/html";
         return "application/octet-stream";
     }
 

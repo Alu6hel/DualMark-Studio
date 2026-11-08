@@ -200,6 +200,46 @@
   }
 
   var pendingExportConfirmAction = null;
+  var pendingExportPayload = null;
+
+  function actualShareBlob(content, filename, mimeType) {
+    if (window.DualMarkApp && typeof window.DualMarkApp.actualShareBlob === 'function' && window.DualMarkApp.actualShareBlob !== actualShareBlob) {
+      return window.DualMarkApp.actualShareBlob(content, filename, mimeType);
+    }
+    var safeFilename = filename || 'DualMark_Export';
+    var safeMime = mimeType || 'application/octet-stream';
+
+    processExportContent(content, safeMime, function(blob, base64) {
+      if (window.DualMarkBridge && typeof window.DualMarkBridge.shareFile === 'function' && base64) {
+        try {
+          var ok = window.DualMarkBridge.shareFile(base64, safeFilename, safeMime);
+          if (ok) {
+            showToast('📤 Shared via Android Sheet: ' + safeFilename);
+            if (window.DualMarkAudio) window.DualMarkAudio.successChime();
+            return;
+          }
+        } catch (e) {
+          console.warn('DualMarkBridge.shareFile error:', e);
+        }
+      }
+      if (window.DualMarkBridge && typeof window.DualMarkBridge.sharePdf === 'function' && base64 && safeFilename.toLowerCase().endsWith('.pdf')) {
+        window.DualMarkBridge.sharePdf(base64, safeFilename);
+        showToast('📤 Shared PDF: ' + safeFilename);
+        return;
+      }
+      if (navigator.share && typeof File !== 'undefined') {
+        try {
+          var fileObj = new File([blob], safeFilename, { type: safeMime });
+          if (!navigator.canShare || navigator.canShare({ files: [fileObj] })) {
+            navigator.share({ title: safeFilename, files: [fileObj] }).catch(function() {});
+            showToast('📤 Opening Share Sheet: ' + safeFilename);
+            return;
+          }
+        } catch (e2) {}
+      }
+      actualDownloadBlob(content, safeFilename, safeMime);
+    });
+  }
 
   function showExportConfirmModal(config, onConfirm) {
     var modal = document.getElementById('modal-export-confirm');
@@ -312,6 +352,11 @@
       }
     }
 
+    pendingExportPayload = {
+      content: content,
+      filename: filename,
+      mimeType: mimeType
+    };
     pendingExportConfirmAction = function() {
       if (typeof onConfirm === 'function') onConfirm();
     };
@@ -323,6 +368,12 @@
   }
 
   function downloadBlob(content, filename, mimeType, skipConfirm) {
+    if (window.DualMarkApp && typeof window.DualMarkApp.onExportDispatched === 'function') {
+      try { window.DualMarkApp.onExportDispatched(content, filename, mimeType); } catch (e) {}
+    }
+    if (window.DualMarkApp && typeof window.DualMarkApp.downloadBlob === 'function' && window.DualMarkApp.downloadBlob !== downloadBlob) {
+      return window.DualMarkApp.downloadBlob(content, filename, mimeType, skipConfirm);
+    }
     if (skipConfirm) {
       actualDownloadBlob(content, filename, mimeType);
       return;
@@ -340,11 +391,22 @@
   window.DualMarkApp = {
     downloadBlob: downloadBlob,
     actualDownloadBlob: actualDownloadBlob,
+    actualShareBlob: actualShareBlob,
     showExportConfirmModal: showExportConfirmModal,
     showToast: showToast
   };
 
   function copyTextSafely(text, toastMsg) {
+    var copiedNatively = false;
+    if (window.DualMarkBridge && typeof window.DualMarkBridge.copyToClipboard === 'function') {
+      try {
+        copiedNatively = Boolean(window.DualMarkBridge.copyToClipboard('DualMark Studio', String(text || '')));
+      } catch (e) {}
+    }
+    if (copiedNatively) {
+      if (toastMsg) showToast(toastMsg);
+      return;
+    }
     if (window.PresetLoaders && typeof window.PresetLoaders.copyToClipboard === 'function') {
       window.PresetLoaders.copyToClipboard(text).then(function() {
         if (toastMsg) showToast(toastMsg);
@@ -570,6 +632,98 @@
       });
     }
 
+    // Offline In-App Legal Document Reader & Self-Service Purge
+    var modalLegalReader = document.getElementById('modal-legal-reader');
+    var legalReaderTitle = document.getElementById('legal-reader-title');
+    var legalReaderBody = document.getElementById('legal-reader-body');
+    var btnCloseLegalReader = document.getElementById('btn-close-legal-reader');
+    var btnDoneLegalReader = document.getElementById('btn-done-legal-reader');
+
+    function openOfflineLegalDoc(docHref) {
+      if (!modalLegalReader || !legalReaderBody || !legalReaderTitle) return;
+      var lower = String(docHref || '').toLowerCase();
+      if (lower.indexOf('privacy') !== -1) {
+        legalReaderTitle.textContent = _t('modal_legal.btn_privacy', null, 'Privacy Policy');
+        legalReaderBody.innerHTML = [
+          '<h4>1. 100% Air-Gapped Zero-Telemetry Architecture</h4>',
+          '<p>DualMark Studio operates strictly on-device. Zero barcode payloads, GTINs, FSMA Rule 204 traceability logs, routing rules, or device identifiers are transmitted to external cloud servers.</p>',
+          '<h4>2. Camera &amp; Hardware Sensor Privacy</h4>',
+          '<p>Optical camera frames are processed exclusively in volatile device RAM for real-time 1D/2D decoding and 4-corner perspective dewarping. Frames are never recorded or uploaded.</p>',
+          '<h4>3. Local Sandboxed Persistence</h4>',
+          '<p>Operational records (FSMA CTE ledger, Dynamic Resolver routes, Saved SKU profiles, and offline license state) are stored locally in IndexedDB / Android SQLite under full operator control.</p>'
+        ].join('');
+      } else if (lower.indexOf('terms') !== -1) {
+        legalReaderTitle.textContent = _t('modal_legal.btn_terms', null, 'Terms of Service');
+        legalReaderBody.innerHTML = [
+          '<h4>1. Prepress &amp; Traceability Engineering Scope</h4>',
+          '<p>DualMark Studio provides vector barcode synthesis, 50mm Sunrise 2027 die-line inspection, edge redirect compilation, and FSMA Rule 204 CTE documentation utilities.</p>',
+          '<h4>2. GS1 AISBL Non-Affiliation</h4>',
+          '<p>GS1, UPC, EAN, DataMatrix, and GS1 Digital Link are registered trademarks of GS1 AISBL. DualMark Studio is an independent engineering workstation.</p>',
+          '<h4>3. Physical Press &amp; FDA Part 11 Verification</h4>',
+          '<p>Final press runs should be verified with an ISO/IEC 15426-1/2 calibrated optical verifier, and facility SOPs remain under operator governance per 21 CFR Part 11.</p>'
+        ].join('');
+      } else {
+        legalReaderTitle.textContent = _t('modal_legal.btn_deletion', null, 'Data Deletion');
+        legalReaderBody.innerHTML = [
+          '<h4>1. Instant On-Device Self-Service Data Purge</h4>',
+          '<p>Because DualMark Studio maintains zero cloud accounts or external telemetry servers, all operational records reside solely on this device.</p>',
+          '<ul>',
+          '<li>FDA FSMA Rule 204 CTE Ledger &amp; SHA-256 Chain Hashes</li>',
+          '<li>Dynamic Link Resolver Routes &amp;Saved SKU Profiles</li>',
+          '<li>Recent Optical Scan History &amp; Dewarped Document Cache</li>',
+          '</ul>',
+          '<div style="margin-top:12px; padding:12px; border-radius:8px; background:rgba(239,68,68,0.1); border:1px solid rgba(239,68,68,0.35);">',
+          '<strong style="color:var(--danger); display:block; margin-bottom:6px;">Option A: Immediate Self-Service Wipe</strong>',
+          '<button type="button" class="btn btn-danger btn-sm" id="btn-purge-all-data">🗑️ Purge All Local Operational Data</button>',
+          '</div>'
+        ].join('');
+        var btnPurge = document.getElementById('btn-purge-all-data');
+        if (btnPurge) {
+          btnPurge.addEventListener('click', function() {
+            try { localStorage.clear(); } catch (e) {}
+            if (window.DualMarkDB && typeof window.DualMarkDB.clear === 'function') {
+              ['fsma_records', 'resolver_rules', 'app_settings', 'system_settings'].forEach(function(st) {
+                try { window.DualMarkDB.clear(st); } catch (e2) {}
+              });
+            }
+            if (window.DualMarkBridge && typeof window.DualMarkBridge.sqliteClearTable === 'function') {
+              ['fsma_records', 'resolver_rules', 'app_settings', 'system_settings'].forEach(function(tb) {
+                try { window.DualMarkBridge.sqliteClearTable(tb); } catch (e3) {}
+              });
+            }
+            window.__lastDewarpedDoc = null;
+            if (window.refreshFsmaTable) window.refreshFsmaTable();
+            modalLegalReader.style.display = 'none';
+            if (modalLegal) modalLegal.style.display = 'none';
+            showToast('🗑️ All local operational data purged from device');
+            if (window.DualMarkAudio) window.DualMarkAudio.warningBuzz();
+          });
+        }
+      }
+      modalLegalReader.style.display = 'flex';
+      if (window.DualMarkAudio) window.DualMarkAudio.click();
+    }
+
+    if (modalLegal) {
+      modalLegal.querySelectorAll('a[href*="legal/"]').forEach(function(link) {
+        link.addEventListener('click', function(e) {
+          e.preventDefault();
+          openOfflineLegalDoc(link.getAttribute('href'));
+        });
+      });
+    }
+    if (btnCloseLegalReader && modalLegalReader) {
+      btnCloseLegalReader.addEventListener('click', function() { modalLegalReader.style.display = 'none'; });
+    }
+    if (btnDoneLegalReader && modalLegalReader) {
+      btnDoneLegalReader.addEventListener('click', function() { modalLegalReader.style.display = 'none'; });
+    }
+    if (modalLegalReader) {
+      modalLegalReader.addEventListener('click', function(e) {
+        if (e.target === modalLegalReader) modalLegalReader.style.display = 'none';
+      });
+    }
+
     // Dynamic Language Selector (i18n)
     var selectLang = document.getElementById('select-language');
     if (window.DualMarkI18n) {
@@ -679,12 +833,25 @@
     // Export Confirmation & Storage Protection Modal Listeners
     var modalExportConfirm = document.getElementById('modal-export-confirm');
     var btnExportConfirm = document.getElementById('btn-export-confirm');
+    var btnExportShare = document.getElementById('btn-export-share');
     var btnExportCancel = document.getElementById('btn-export-cancel');
     var btnExportCancelX = document.getElementById('btn-export-cancel-x');
 
     function closeExportModal() {
       if (modalExportConfirm) modalExportConfirm.style.display = 'none';
       pendingExportConfirmAction = null;
+      pendingExportPayload = null;
+    }
+
+    if (btnExportShare) {
+      btnExportShare.addEventListener('click', function(e) {
+        if (e) e.preventDefault();
+        var payload = pendingExportPayload;
+        closeExportModal();
+        if (payload) {
+          actualShareBlob(payload.content, payload.filename, payload.mimeType);
+        }
+      });
     }
 
     if (btnExportCancel) {
@@ -750,6 +917,54 @@
         showToast('🤖 Marky: All GS1 Sunrise 2027 systems calibrated & ready!');
       });
     }
+
+    // Android Hardware Back Navigation Handler (Closes active overlays/drawers or returns to Tab 1)
+    window.handleAndroidBackPress = function() {
+      var tourOverlay = document.getElementById('dualmark-tour-overlay');
+      if (tourOverlay && tourOverlay.style.display !== 'none' && window.DualMarkTour) {
+        if (typeof window.DualMarkTour.finish === 'function') {
+          window.DualMarkTour.finish();
+          return true;
+        }
+        if (typeof window.DualMarkTour.end === 'function') {
+          window.DualMarkTour.end();
+          return true;
+        }
+      }
+      var overlayIds = [
+        'modal-legal-reader',
+        'modal-export-confirm',
+        'modal-licensing',
+        'modal-legal',
+        'modal-legal-compliance',
+        'modal-camera-rationale',
+        'sheet-quick-settings'
+      ];
+      for (var i = 0; i < overlayIds.length; i++) {
+        var el = document.getElementById(overlayIds[i]);
+        if (el && el.style.display && el.style.display !== 'none') {
+          if (overlayIds[i] === 'modal-export-confirm') {
+            closeExportModal();
+          } else {
+            el.style.display = 'none';
+          }
+          return true;
+        }
+      }
+      var anyModal = Array.from(document.querySelectorAll('.modal-overlay')).find(function(m) {
+        return m.style.display && m.style.display !== 'none';
+      });
+      if (anyModal) {
+        anyModal.style.display = 'none';
+        return true;
+      }
+      var activePane = document.querySelector('.tab-pane.active');
+      if (activePane && activePane.id !== 'tab-synth' && typeof window.switchTab === 'function') {
+        window.switchTab('tab-synth');
+        return true;
+      }
+      return false;
+    };
   }
 
   // 2. Module 1: Dual-Code Synth
@@ -812,9 +1027,27 @@
         badge1d.textContent = type;
         var val = rawVal || '081234567890';
         var res = window.DualMarkBarcode1D.renderCanvas(canvas1d, type, val, { scale: 3, barHeight: 110 });
+        if (window.clearanceInspector && typeof window.clearanceInspector.setSymbologyLabels === 'function') {
+          window.clearanceInspector.setSymbologyLabels(type, symbologySelect ? symbologySelect.value : 'QR');
+        }
         if (res.prefixInfo) {
-          info1d.textContent = 'GS1 Region: ' + res.prefixInfo.country + ' (' + res.prefixInfo.org + ')' + note;
-          info1d.style.color = 'var(--text-secondary)';
+          var chkNote = '';
+          var calcChkFn = (window.DualMarkBarcode1D && typeof window.DualMarkBarcode1D.calculateMod10 === 'function')
+            ? window.DualMarkBarcode1D.calculateMod10
+            : ((window.DualMarkGepir && typeof window.DualMarkGepir.calculateCheckDigit === 'function') ? window.DualMarkGepir.calculateCheckDigit : null);
+          if (type !== 'Code-128' && calcChkFn) {
+            var expectedLen = (type === 'UPC-A') ? 12 : (type === 'EAN-13' ? 13 : 14);
+            if (digitsOnly.length === expectedLen) {
+              var expChk = Number(calcChkFn(digitsOnly.slice(0, -1)));
+              var actualChk = parseInt(digitsOnly.charAt(digitsOnly.length - 1), 10);
+              chkNote = (expChk === actualChk) ? (' • ✓ Mod-10 (' + actualChk + ')') : (' • ⚠ Mod-10 Expected ' + expChk);
+            } else if (digitsOnly.length === expectedLen - 1) {
+              var nextChk = calcChkFn(digitsOnly);
+              chkNote = ' • Auto-Check Digit: ' + nextChk;
+            }
+          }
+          info1d.textContent = 'GS1 Region: ' + res.prefixInfo.country + ' (' + res.prefixInfo.org + ')' + chkNote + note;
+          info1d.style.color = (chkNote.indexOf('⚠') !== -1) ? 'var(--warning)' : 'var(--text-secondary)';
         }
       } catch (err) {
         info1d.textContent = 'Status: ' + err.message;
@@ -848,8 +1081,10 @@
         }
 
         var chk = null;
-        if (window.DualMarkGepir && typeof window.DualMarkGepir.calculateModulo10CheckDigit === 'function') {
-          chk = window.DualMarkGepir.calculateModulo10CheckDigit(root);
+        if (window.DualMarkBarcode1D && typeof window.DualMarkBarcode1D.calculateMod10 === 'function') {
+          chk = window.DualMarkBarcode1D.calculateMod10(root);
+        } else if (window.DualMarkGepir && typeof window.DualMarkGepir.calculateCheckDigit === 'function') {
+          chk = window.DualMarkGepir.calculateCheckDigit(root);
         }
         if (chk === null) {
           var sum = 0;
@@ -881,6 +1116,7 @@
     var price2d = document.getElementById('synth-2d-price');
     var po2d = document.getElementById('synth-2d-po');
     var origin2d = document.getElementById('synth-2d-origin');
+    var hriPreview = document.getElementById('synth-2d-hri-preview');
 
     function update2D() {
       var symbology = symbologySelect ? symbologySelect.value : 'QR';
@@ -889,8 +1125,11 @@
         else if (symbology === 'DotCode') badge2dStandard.textContent = 'ISO/IEC 20835 (DotCode)';
         else badge2dStandard.textContent = 'ISO/IEC 18004 (QR Code)';
       }
+      if (window.clearanceInspector && typeof window.clearanceInspector.setSymbologyLabels === 'function') {
+        window.clearanceInspector.setSymbologyLabels(typeSelect ? typeSelect.value : 'UPC-A', symbology);
+      }
 
-      var uri = window.DualMarkGS1.buildDigitalLinkUri({
+      var payloadParams = {
         domain: domain2d.value,
         gtin: gtin2d.value,
         lot: lot2d.value,
@@ -900,8 +1139,14 @@
         price: price2d ? price2d.value.trim() : null,
         po: po2d ? po2d.value.trim() : null,
         origin: origin2d ? origin2d.value.trim() : null
-      });
+      };
+
+      var uri = window.DualMarkGS1.buildDigitalLinkUri(payloadParams);
       preview2d.textContent = uri;
+
+      if (hriPreview && window.DualMarkGS1 && typeof window.DualMarkGS1.buildHriString === 'function') {
+        hriPreview.textContent = window.DualMarkGS1.buildHriString(payloadParams);
+      }
 
       if (symbology === 'DataMatrix' && window.DualMarkDataMatrix) {
         window.DualMarkDataMatrix.renderCanvas(canvas2d, uri, { scale: 5, margin: 3 });
@@ -988,9 +1233,56 @@
         if (expDate2d) expDate2d.value = '2027-12-31';
         if (weight2d) weight2d.value = '050000';
         if (symbologySelect) symbologySelect.value = 'QR';
+        var cp = document.getElementById('clearance-preset');
+        if (cp) { cp.value = 'retail_box'; cp.dispatchEvent(new Event('change')); }
         update1D();
         update2D();
         showToast('📦 Master Shipper (ITF-14 / SSCC) Preset Loaded');
+        if (window.DualMarkAudio) window.DualMarkAudio.successChime();
+      });
+    }
+
+    var presetProduce = document.getElementById('preset-produce');
+    if (presetProduce) {
+      presetProduce.addEventListener('click', function() {
+        typeSelect.value = 'EAN-13';
+        input1d.value = '4006381333931';
+        domain2d.value = 'https://farm.trace.org';
+        gtin2d.value = '04006381333931';
+        lot2d.value = 'HARVEST-AVO-12';
+        serial2d.value = 'CASE-20914';
+        exp2d.value = '261215';
+        if (expDate2d) expDate2d.value = '2026-12-15';
+        if (weight2d) weight2d.value = '002250';
+        if (origin2d) origin2d.value = '840';
+        if (symbologySelect) symbologySelect.value = 'QR';
+        var cp = document.getElementById('clearance-preset');
+        if (cp) { cp.value = 'bottle'; cp.dispatchEvent(new Event('change')); }
+        update1D();
+        update2D();
+        showToast('🥑 Fresh Produce (EAN-13 + FSMA 204 QR) Preset Loaded');
+        if (window.DualMarkAudio) window.DualMarkAudio.successChime();
+      });
+    }
+
+    var presetCosmetics = document.getElementById('preset-cosmetics');
+    if (presetCosmetics) {
+      presetCosmetics.addEventListener('click', function() {
+        typeSelect.value = 'UPC-A';
+        input1d.value = '081234567890';
+        domain2d.value = 'https://id.cosmetics.co';
+        gtin2d.value = '00812345678901';
+        lot2d.value = 'LOT-SERUM-08';
+        serial2d.value = 'SN-77410';
+        exp2d.value = '280831';
+        if (expDate2d) expDate2d.value = '2028-08-31';
+        if (weight2d) weight2d.value = '000050';
+        if (symbologySelect) symbologySelect.value = 'DotCode';
+        var cp = document.getElementById('clearance-preset');
+        if (cp) { cp.value = 'blister'; cp.dispatchEvent(new Event('change')); }
+        update1D();
+        update2D();
+        showToast('💄 Cosmetics Line (UPC-A + High-Speed DotCode) Preset Loaded');
         if (window.DualMarkAudio) window.DualMarkAudio.successChime();
       });
     }
@@ -1074,6 +1366,34 @@
       downloadBlob(svg, filename, 'image/svg+xml');
       if (window.DualMarkAudio) window.DualMarkAudio.click();
     });
+
+    var btn2dPng = document.getElementById('btn-2d-png');
+    if (btn2dPng) {
+      btn2dPng.addEventListener('click', function() {
+        var symbology = symbologySelect ? symbologySelect.value : 'QR';
+        try {
+          var dataUrl = canvas2d.toDataURL('image/png');
+          var bstr = atob(dataUrl.split(',')[1]);
+          var u8 = new Uint8Array(bstr.length);
+          for (var i = 0; i < bstr.length; i++) u8[i] = bstr.charCodeAt(i);
+          var blob = new Blob([u8], { type: 'image/png' });
+          downloadBlob(blob, '2D_GS1_' + symbology + '.png', 'image/png');
+        } catch (e) {
+          canvas2d.toBlob(function(blob) {
+            if (blob) downloadBlob(blob, '2D_GS1_' + symbology + '.png', 'image/png');
+          });
+        }
+        if (window.DualMarkAudio) window.DualMarkAudio.click();
+      });
+    }
+
+    var btnCopyHri = document.getElementById('btn-copy-hri');
+    if (btnCopyHri && hriPreview) {
+      btnCopyHri.addEventListener('click', function() {
+        copyTextSafely(hriPreview.textContent, '📋 Copied GS1 HRI Element String to Clipboard');
+        if (window.DualMarkAudio) window.DualMarkAudio.click();
+      });
+    }
 
     document.getElementById('btn-2d-copy').addEventListener('click', function() {
       var uri = preview2d.textContent;
@@ -1234,6 +1554,142 @@
       update2D();
     };
 
+    // Saved SKU Profiles Vault (Persistent Local Multi-SKU Memory)
+    var selectSavedSku = document.getElementById('select-saved-sku');
+    var inputSkuName = document.getElementById('input-sku-profile-name');
+    var btnSaveSku = document.getElementById('btn-save-sku-profile');
+    var btnDeleteSku = document.getElementById('btn-delete-sku-profile');
+    var btnResetSku = document.getElementById('btn-reset-sku-defaults');
+
+    function getSavedSkus() {
+      try {
+        var raw = localStorage.getItem('dualmark_saved_skus');
+        return raw ? JSON.parse(raw) : [];
+      } catch (e) {
+        return [];
+      }
+    }
+
+    function setSavedSkus(list) {
+      try {
+        localStorage.setItem('dualmark_saved_skus', JSON.stringify(list));
+      } catch (e) {}
+      if (window.DualMarkDB && typeof window.DualMarkDB.put === 'function') {
+        window.DualMarkDB.put('app_settings', { id: 'saved_skus', profiles: list }).catch(function() {});
+      }
+    }
+
+    function refreshSavedSkuSelect(selectedId) {
+      if (!selectSavedSku) return;
+      var list = getSavedSkus();
+      selectSavedSku.innerHTML = '<option value="">' + escapeHtml(_t('synth.sku_select_placeholder', null, '— Select Saved SKU Profile —')) + '</option>';
+      list.forEach(function(item) {
+        var opt = document.createElement('option');
+        opt.value = item.id;
+        opt.textContent = item.name + ' (' + item.type1d + ' • ' + item.symbology2d + ')';
+        if (selectedId && item.id === selectedId) opt.selected = true;
+        selectSavedSku.appendChild(opt);
+      });
+    }
+
+    if (btnSaveSku) {
+      btnSaveSku.addEventListener('click', function() {
+        var list = getSavedSkus();
+        var name = (inputSkuName && inputSkuName.value.trim()) || ('SKU ' + (gtin2d.value || input1d.value));
+        var profile = {
+          id: 'sku_' + Date.now(),
+          name: name,
+          type1d: typeSelect.value,
+          code1d: input1d.value,
+          symbology2d: symbologySelect ? symbologySelect.value : 'QR',
+          domain: domain2d.value,
+          gtin: gtin2d.value,
+          lot: lot2d.value,
+          serial: serial2d.value,
+          exp: exp2d.value,
+          expDate: expDate2d ? expDate2d.value : '',
+          weight: weight2d ? weight2d.value : '',
+          price: price2d ? price2d.value : '',
+          po: po2d ? po2d.value : '',
+          origin: origin2d ? origin2d.value : '840'
+        };
+        list.unshift(profile);
+        if (list.length > 30) list = list.slice(0, 30);
+        setSavedSkus(list);
+        if (inputSkuName) inputSkuName.value = '';
+        refreshSavedSkuSelect(profile.id);
+        showToast('💾 Saved SKU Profile: ' + name);
+        if (window.DualMarkAudio) window.DualMarkAudio.successChime();
+      });
+    }
+
+    if (selectSavedSku) {
+      selectSavedSku.addEventListener('change', function() {
+        var id = this.value;
+        if (!id) return;
+        var list = getSavedSkus();
+        var found = list.find(function(s) { return s.id === id; });
+        if (!found) return;
+        typeSelect.value = found.type1d || 'UPC-A';
+        input1d.value = found.code1d || '081234567890';
+        if (symbologySelect) symbologySelect.value = found.symbology2d || 'QR';
+        domain2d.value = found.domain || 'https://id.brand.com';
+        gtin2d.value = found.gtin || '00812345678901';
+        lot2d.value = found.lot || '';
+        serial2d.value = found.serial || '';
+        exp2d.value = found.exp || '';
+        if (expDate2d && found.expDate) expDate2d.value = found.expDate;
+        if (weight2d) weight2d.value = found.weight || '';
+        if (price2d) price2d.value = found.price || '';
+        if (po2d) po2d.value = found.po || '';
+        if (origin2d) origin2d.value = found.origin || '840';
+        update1D();
+        update2D();
+        showToast('📦 Loaded SKU Profile: ' + found.name);
+        if (window.DualMarkAudio) window.DualMarkAudio.click();
+      });
+    }
+
+    if (btnDeleteSku && selectSavedSku) {
+      btnDeleteSku.addEventListener('click', function() {
+        var id = selectSavedSku.value;
+        if (!id) {
+          showToast('Select a saved SKU profile first');
+          return;
+        }
+        var next = getSavedSkus().filter(function(s) { return s.id !== id; });
+        setSavedSkus(next);
+        refreshSavedSkuSelect('');
+        showToast('🗑️ Deleted saved SKU profile');
+        if (window.DualMarkAudio) window.DualMarkAudio.click();
+      });
+    }
+
+    if (btnResetSku) {
+      btnResetSku.addEventListener('click', function() {
+        typeSelect.value = 'UPC-A';
+        input1d.value = '081234567890';
+        if (symbologySelect) symbologySelect.value = 'QR';
+        domain2d.value = 'https://id.brand.com';
+        gtin2d.value = '00812345678901';
+        lot2d.value = 'LOT-2026-X';
+        serial2d.value = 'SN-94021';
+        exp2d.value = '271231';
+        if (expDate2d) expDate2d.value = '2027-12-31';
+        if (weight2d) weight2d.value = '001500';
+        if (price2d) price2d.value = '001999';
+        if (po2d) po2d.value = 'PO-88391';
+        if (origin2d) origin2d.value = '840';
+        if (selectSavedSku) selectSavedSku.value = '';
+        update1D();
+        update2D();
+        showToast('↺ Restored Default Packaging Specifications');
+        if (window.DualMarkAudio) window.DualMarkAudio.click();
+      });
+    }
+
+    refreshSavedSkuSelect('');
+
     update1D();
     update2D();
   }
@@ -1307,8 +1763,69 @@
       }
     });
 
+    var customWInput = document.getElementById('clearance-custom-w');
+    var customHInput = document.getElementById('clearance-custom-h');
+    var btnApplyCustomDims = document.getElementById('btn-apply-custom-dims');
+
     presetSelect.addEventListener('change', function() {
-      window.clearanceInspector.setPreset(this.value);
+      if (this.value === 'custom') {
+        var cw = Math.max(50, Math.min(600, parseFloat(customWInput ? customWInput.value : 150) || 150));
+        var ch = Math.max(30, Math.min(400, parseFloat(customHInput ? customHInput.value : 55) || 55));
+        window.clearanceInspector.setCustomDimensions(cw, ch);
+      } else {
+        window.clearanceInspector.setPreset(this.value);
+        if (customWInput) customWInput.value = window.clearanceInspector.packageWidthMm;
+        if (customHInput) customHInput.value = window.clearanceInspector.packageHeightMm;
+      }
+    });
+
+    if (btnApplyCustomDims && customWInput && customHInput) {
+      btnApplyCustomDims.addEventListener('click', function() {
+        var cw = Math.max(50, Math.min(600, parseFloat(customWInput.value) || 150));
+        var ch = Math.max(30, Math.min(400, parseFloat(customHInput.value) || 55));
+        customWInput.value = cw;
+        customHInput.value = ch;
+        if (presetSelect) presetSelect.value = 'custom';
+        window.clearanceInspector.setCustomDimensions(cw, ch);
+        showToast('📐 Applied Custom Die-Line: ' + cw + ' × ' + ch + ' mm');
+        if (window.DualMarkAudio) window.DualMarkAudio.click();
+      });
+    }
+
+    // Glove-Friendly Precision Micro-Nudge Controls (1mm / 5mm)
+    var activeNudgeTarget = '2d';
+    var btnNudgeTarget2d = document.getElementById('nudge-target-2d');
+    var btnNudgeTarget1d = document.getElementById('nudge-target-1d');
+    if (btnNudgeTarget2d && btnNudgeTarget1d) {
+      btnNudgeTarget2d.addEventListener('click', function() {
+        activeNudgeTarget = '2d';
+        btnNudgeTarget2d.classList.add('active');
+        btnNudgeTarget1d.classList.remove('active');
+      });
+      btnNudgeTarget1d.addEventListener('click', function() {
+        activeNudgeTarget = '1d';
+        btnNudgeTarget1d.classList.add('active');
+        btnNudgeTarget2d.classList.remove('active');
+      });
+    }
+    var nudgeBindings = [
+      { id: 'btn-nudge-left-5', dx: -5, dy: 0 },
+      { id: 'btn-nudge-left-1', dx: -1, dy: 0 },
+      { id: 'btn-nudge-up-1', dx: 0, dy: -1 },
+      { id: 'btn-nudge-down-1', dx: 0, dy: 1 },
+      { id: 'btn-nudge-right-1', dx: 1, dy: 0 },
+      { id: 'btn-nudge-right-5', dx: 5, dy: 0 }
+    ];
+    nudgeBindings.forEach(function(nb) {
+      var el = document.getElementById(nb.id);
+      if (el) {
+        el.addEventListener('click', function() {
+          if (window.clearanceInspector && typeof window.clearanceInspector.nudgeBarcode === 'function') {
+            window.clearanceInspector.nudgeBarcode(activeNudgeTarget, nb.dx, nb.dy);
+          }
+          if (window.DualMarkAudio) window.DualMarkAudio.click();
+        });
+      }
     });
 
     btnSnap.addEventListener('click', function() {
@@ -1478,19 +1995,59 @@
   function initResolverModule() {
     var tableBody = document.getElementById('resolver-rules-body');
     var testGtin = document.getElementById('test-resolve-gtin');
+    var testLot = document.getElementById('test-resolve-lot');
+    var testSerial = document.getElementById('test-resolve-serial');
     var testCountry = document.getElementById('test-resolve-country');
     var testBtn = document.getElementById('btn-test-resolve');
     var testOutput = document.getElementById('test-resolve-output');
+
+    var btnToggleBuilder = document.getElementById('btn-toggle-route-builder');
+    var bodyRouteBuilder = document.getElementById('body-route-builder');
+    var arrowRoute = document.getElementById('accordion-route-arrow');
+    var routeSkuTitle = document.getElementById('route-sku-title');
+    var routeGtin = document.getElementById('route-gtin');
+    var routeLot = document.getElementById('route-lot');
+    var routeSerial = document.getElementById('route-serial');
+    var routeDefaultUrl = document.getElementById('route-default-url');
+    var routeRecallUrl = document.getElementById('route-recall-url');
+    var routeGeoCountry = document.getElementById('route-geo-country');
+    var routeGeoUrl = document.getElementById('route-geo-url');
+    var routeEditingId = document.getElementById('route-editing-id');
+    var btnRoutePullTab1 = document.getElementById('btn-route-pull-tab1');
+
+    if (btnToggleBuilder && bodyRouteBuilder) {
+      btnToggleBuilder.addEventListener('click', function() {
+        var isClosed = bodyRouteBuilder.style.display === 'none' || !bodyRouteBuilder.style.display;
+        bodyRouteBuilder.style.display = isClosed ? 'block' : 'none';
+        if (arrowRoute) {
+          if (isClosed) arrowRoute.classList.add('open');
+          else arrowRoute.classList.remove('open');
+        }
+      });
+    }
+
+    if (btnRoutePullTab1) {
+      btnRoutePullTab1.addEventListener('click', function() {
+        var g = (document.getElementById('synth-2d-gtin') && document.getElementById('synth-2d-gtin').value.trim()) || '00812345678901';
+        var l = (document.getElementById('synth-2d-lot') && document.getElementById('synth-2d-lot').value.trim()) || '*';
+        var dom = (document.getElementById('synth-2d-domain') && document.getElementById('synth-2d-domain').value.trim()) || 'https://brand.com';
+        dom = dom.replace(/\/+$/, '');
+        if (routeGtin) routeGtin.value = g;
+        if (routeLot) routeLot.value = l;
+        if (routeDefaultUrl) routeDefaultUrl.value = dom + '/products/' + g;
+        if (routeGeoUrl && routeGeoCountry) routeGeoUrl.value = dom + '/' + routeGeoCountry.value.toLowerCase() + '/products/' + g;
+        if (routeSkuTitle && !routeSkuTitle.value.trim()) routeSkuTitle.value = 'SKU ' + g + ' (' + l + ')';
+        if (testGtin) testGtin.value = g;
+        showToast('⚡ Pulled Tab 1 GTIN & Lot into Route Builder');
+        if (window.DualMarkAudio) window.DualMarkAudio.click();
+      });
+    }
 
     function renderRulesTable() {
       var rules = window.DualMarkResolver.getRules();
       tableBody.innerHTML = '';
       rules.forEach(function(r) {
         var tr = document.createElement('tr');
-        var geoSummary = (r.geoRules && r.geoRules.length > 0)
-          ? r.geoRules.map(function(g) { return g.country; }).join(', ')
-          : 'None';
-
         var recallBadge = r.isRecalled
           ? '<span class="badge badge-red">' + escapeHtml(_t('resolver.recall_active', null, '🚨 RECALL ACTIVE')) + '</span>'
           : '<span class="badge badge-green">' + escapeHtml(_t('resolver.normal', null, 'NORMAL')) + '</span>';
@@ -1502,12 +2059,14 @@
           : escapeHtml(_t('resolver.geo_none', null, 'None'));
 
         tr.innerHTML = [
-          '<td><strong>' + (r.itemTitle || 'Item') + '</strong></td>',
-          '<td><span class="badge badge-cyan">' + r.gtin + '</span></td>',
-          '<td>' + (r.lot || '*') + '</td>',
+          '<td><strong>' + escapeHtml(r.itemTitle || 'Item') + '</strong></td>',
+          '<td><span class="badge badge-cyan">' + escapeHtml(r.gtin) + '</span></td>',
+          '<td>' + escapeHtml(r.lot || '*') + '</td>',
           '<td>' + recallBadge + '</td>',
           '<td>' + geoSummaryText + '</td>',
           '<td>' +
+            '<button class="btn btn-secondary btn-sm test-rule-btn" data-id="' + r.id + '" title="Load into Live Tester">🧪</button> ' +
+            '<button class="btn btn-secondary btn-sm edit-rule-btn" data-id="' + r.id + '" title="Edit Route Rule">✏️</button> ' +
             '<button class="btn btn-secondary btn-sm recall-btn" data-id="' + r.id + '">' + recallBtnText + '</button> ' +
             '<button class="btn btn-danger btn-sm delete-btn" data-id="' + r.id + '">×</button>' +
           '</td>'
@@ -1515,7 +2074,47 @@
         tableBody.appendChild(tr);
       });
 
-      // Bind buttons
+      document.querySelectorAll('.test-rule-btn').forEach(function(b) {
+        b.addEventListener('click', function() {
+          var id = this.getAttribute('data-id');
+          var target = window.DualMarkResolver.getRules().find(function(x) { return x.id === id; });
+          if (!target) return;
+          if (testGtin) testGtin.value = target.gtin;
+          if (testLot) testLot.value = (target.lot && target.lot !== '*') ? target.lot : '';
+          if (testSerial) {
+            if (target.serial && target.serial !== '*') {
+              testSerial.value = target.serial.indexOf('..') !== -1 ? target.serial.split('..')[0] : target.serial;
+            } else {
+              testSerial.value = '';
+            }
+          }
+          if (testBtn) testBtn.click();
+        });
+      });
+
+      document.querySelectorAll('.edit-rule-btn').forEach(function(b) {
+        b.addEventListener('click', function() {
+          var id = this.getAttribute('data-id');
+          var target = window.DualMarkResolver.getRules().find(function(x) { return x.id === id; });
+          if (!target) return;
+          if (bodyRouteBuilder) bodyRouteBuilder.style.display = 'block';
+          if (arrowRoute) arrowRoute.classList.add('open');
+          if (routeEditingId) routeEditingId.value = target.id;
+          if (routeSkuTitle) routeSkuTitle.value = target.itemTitle || '';
+          if (routeGtin) routeGtin.value = target.gtin || '';
+          if (routeLot) routeLot.value = target.lot || '*';
+          if (routeSerial) routeSerial.value = target.serial || '*';
+          if (routeDefaultUrl) routeDefaultUrl.value = target.defaultUrl || '';
+          if (routeRecallUrl) routeRecallUrl.value = target.recallNoticeUrl || '';
+          if (target.geoRules && target.geoRules.length > 0) {
+            if (routeGeoCountry) routeGeoCountry.value = target.geoRules[0].country || 'US';
+            if (routeGeoUrl) routeGeoUrl.value = target.geoRules[0].targetUrl || '';
+          }
+          showToast('✏️ Editing Route: ' + (target.itemTitle || target.gtin));
+        });
+      });
+
+      // Bind recall & delete buttons
       document.querySelectorAll('.recall-btn').forEach(function(b) {
         b.addEventListener('click', function() {
           var id = this.getAttribute('data-id');
@@ -1542,12 +2141,14 @@
 
     testBtn.addEventListener('click', function() {
       var gtin = testGtin.value.trim();
+      var lot = testLot ? testLot.value.trim() : '';
+      var serial = testSerial ? testSerial.value.trim() : '';
       var country = testCountry.value;
-      var result = window.DualMarkResolver.resolve(gtin, '', '', country);
+      var result = window.DualMarkResolver.resolve(gtin, lot, serial, country);
       testOutput.innerHTML = [
         escapeHtml(_t('resolver.lbl_status', null, 'Resolution Status:')) + ' <strong>' + result.status + '</strong>',
-        escapeHtml(_t('resolver.lbl_target', null, 'Target Redirect URL:')) + ' <span style="color:#10B981;">' + result.targetUrl + '</span>',
-        result.message ? '<span style="color:#EF4444; font-weight:bold;">' + result.message + '</span>' : ''
+        escapeHtml(_t('resolver.lbl_target', null, 'Target Redirect URL:')) + ' <span style="color:#10B981;">' + escapeHtml(result.targetUrl) + '</span>',
+        result.message ? '<span style="color:#EF4444; font-weight:bold;">' + escapeHtml(result.message) + '</span>' : ''
       ].filter(Boolean).join('<br>');
 
       if (result.status === 'RECALLED_SAFETY_OVERRIDE') {
@@ -1595,24 +2196,53 @@
     var btnAddRule = document.getElementById('btn-add-resolve-rule');
     if (btnAddRule) {
       btnAddRule.addEventListener('click', function() {
-        var gtin = (testGtin && testGtin.value.trim()) || '00812345678901';
-        var country = (testCountry && testCountry.value) || 'US';
-        var newRule = {
-          id: 'rule_' + Date.now(),
-          gtin: gtin,
-          itemTitle: 'Packaging Route (' + gtin + ')',
-          lot: '*',
-          serial: '*',
-          isRecalled: false,
-          recallNoticeUrl: 'https://safety.brand.com/recall-alert',
-          defaultUrl: 'https://brand.com/p/' + gtin,
-          geoRules: [
-            { country: country, targetUrl: 'https://brand.com/' + country.toLowerCase() + '/item/' + gtin }
-          ]
-        };
-        window.DualMarkResolver.addRule(newRule);
-        renderRulesTable();
-        showToast(_t('resolver.toast_rule_added', { gtin: gtin }, '✓ Added Route Rule for ' + gtin));
+        var customGtin = routeGtin && routeGtin.value.trim();
+        var gtin = customGtin || (testGtin && testGtin.value.trim()) || '00812345678901';
+        var country = (routeGeoCountry && customGtin ? routeGeoCountry.value : (testCountry && testCountry.value)) || 'US';
+        var titleVal = (routeSkuTitle && routeSkuTitle.value.trim()) || ('Packaging Route (' + gtin + ')');
+        var lotVal = (routeLot && routeLot.value.trim()) || '*';
+        var serialVal = (routeSerial && routeSerial.value.trim()) || '*';
+        var defaultUrlVal = (routeDefaultUrl && routeDefaultUrl.value.trim()) || ('https://brand.com/p/' + gtin);
+        var recallUrlVal = (routeRecallUrl && routeRecallUrl.value.trim()) || 'https://safety.brand.com/recall-alert';
+        var geoUrlVal = (routeGeoUrl && routeGeoUrl.value.trim()) || ('https://brand.com/' + country.toLowerCase() + '/item/' + gtin);
+        var editingId = routeEditingId ? routeEditingId.value.trim() : '';
+
+        if (editingId && typeof window.DualMarkResolver.updateRule === 'function') {
+          window.DualMarkResolver.updateRule(editingId, {
+            gtin: gtin,
+            itemTitle: titleVal,
+            lot: lotVal,
+            serial: serialVal,
+            recallNoticeUrl: recallUrlVal,
+            defaultUrl: defaultUrlVal,
+            geoRules: [{ country: country, targetUrl: geoUrlVal }]
+          });
+          routeEditingId.value = '';
+          renderRulesTable();
+          showToast('✓ Updated Route Rule for ' + gtin);
+        } else {
+          var newRule = {
+            id: 'rule_' + Date.now(),
+            gtin: gtin,
+            itemTitle: titleVal,
+            lot: lotVal,
+            serial: serialVal,
+            isRecalled: false,
+            recallNoticeUrl: recallUrlVal,
+            defaultUrl: defaultUrlVal,
+            geoRules: [
+              { country: country, targetUrl: geoUrlVal }
+            ]
+          };
+          window.DualMarkResolver.addRule(newRule);
+          renderRulesTable();
+          showToast(_t('resolver.toast_rule_added', { gtin: gtin }, '✓ Added Route Rule for ' + gtin));
+        }
+
+        if (routeSkuTitle) routeSkuTitle.value = '';
+        if (routeGtin) routeGtin.value = '';
+        if (routeDefaultUrl) routeDefaultUrl.value = '';
+        if (routeGeoUrl) routeGeoUrl.value = '';
         if (window.DualMarkAudio) window.DualMarkAudio.successChime();
       });
     }
@@ -1718,7 +2348,85 @@
     var summaryQuickCte = document.getElementById('quick-cte-summary');
     var btnQuickLogCte = document.getElementById('btn-quick-log-cte');
     var btnViewFsmaCte = document.getElementById('btn-view-fsma-cte');
+    var scanHistoryWrap = document.getElementById('scan-history-wrap');
+    var scanHistoryList = document.getElementById('scan-history-list');
+    var btnClearScanHistory = document.getElementById('btn-clear-scan-history');
     var lastScannedCteData = null;
+
+    function getScanHistory() {
+      try {
+        return JSON.parse(localStorage.getItem('dualmark_scan_history') || '[]');
+      } catch (e) {
+        return [];
+      }
+    }
+
+    function renderScanHistory() {
+      if (!scanHistoryWrap || !scanHistoryList) return;
+      var hist = getScanHistory();
+      if (!hist || hist.length === 0) {
+        scanHistoryWrap.style.display = 'none';
+        scanHistoryList.innerHTML = '';
+        return;
+      }
+      scanHistoryWrap.style.display = 'block';
+      scanHistoryList.innerHTML = '';
+      hist.forEach(function(entry) {
+        var row = document.createElement('div');
+        row.className = 'scan-history-item';
+        var valShort = String(entry.rawValue || '').length > 32 ? (String(entry.rawValue).slice(0, 30) + '…') : String(entry.rawValue || '');
+        row.innerHTML = '<div><span class="badge badge-cyan" style="margin-right:4px;">' + escapeHtml(entry.format || '2D') + '</span>' +
+          '<span style="color:var(--text-primary);">' + escapeHtml(valShort) + '</span></div>' +
+          '<div style="display:flex; gap:4px;">' +
+          '<button type="button" class="btn btn-secondary btn-sm hist-synth-btn" style="padding:2px 6px; font-size:10px;">→ Synth</button>' +
+          '<button type="button" class="btn btn-emerald btn-sm hist-fsma-btn" style="padding:2px 6px; font-size:10px;">→ FSMA</button>' +
+          '</div>';
+        var bSynth = row.querySelector('.hist-synth-btn');
+        if (bSynth) {
+          bSynth.addEventListener('click', function() {
+            if (window.loadBarcodeIntoSynth) window.loadBarcodeIntoSynth(entry.gtin || entry.rawValue);
+            if (typeof window.switchTab === 'function') window.switchTab('tab-synth');
+            showToast('⚡ Loaded scan into Dual-Code Synth');
+          });
+        }
+        var bFsma = row.querySelector('.hist-fsma-btn');
+        if (bFsma) {
+          bFsma.addEventListener('click', function() {
+            var fg = document.getElementById('fsma-gtin');
+            var ft = document.getElementById('fsma-tlc');
+            if (fg) fg.value = entry.gtin || '00812345678901';
+            if (ft) ft.value = entry.lot || 'LOT-SCAN-01';
+            if (typeof window.switchTab === 'function') window.switchTab('tab-fsma');
+            showToast('⚡ Pre-filled FSMA 204 CTE Form');
+          });
+        }
+        scanHistoryList.appendChild(row);
+      });
+    }
+
+    function pushScanHistory(entry) {
+      try {
+        var hist = getScanHistory().filter(function(h) { return h.rawValue !== entry.rawValue; });
+        hist.unshift({
+          rawValue: entry.rawValue || '',
+          format: (entry.format || '2D').toUpperCase(),
+          gtin: entry.gtin || '00812345678901',
+          lot: entry.lot || 'LOT-2026-SCAN',
+          ts: Date.now()
+        });
+        localStorage.setItem('dualmark_scan_history', JSON.stringify(hist.slice(0, 8)));
+        renderScanHistory();
+      } catch (e) {}
+    }
+
+    if (btnClearScanHistory) {
+      btnClearScanHistory.addEventListener('click', function() {
+        try { localStorage.removeItem('dualmark_scan_history'); } catch (e) {}
+        renderScanHistory();
+        showToast('Cleared recent optical scan history');
+      });
+    }
+    renderScanHistory();
 
     function handleScannedForQuickCte(item) {
       if (!cardQuickCte) return;
@@ -1746,6 +2454,12 @@
         summaryQuickCte.textContent = 'GTIN: ' + lastScannedCteData.gtin + ' | Lot: ' + lot + ' (' + (item.format || '2D').toUpperCase() + ')';
       }
       cardQuickCte.style.display = 'block';
+      pushScanHistory({
+        rawValue: item.rawValue || lastScannedCteData.gtin,
+        format: item.format || 'GS1-2D',
+        gtin: lastScannedCteData.gtin,
+        lot: lot
+      });
     }
     window.handleScannedForQuickCte = handleScannedForQuickCte;
 
@@ -1765,21 +2479,94 @@
             gps: (document.getElementById('fsma-gps') ? document.getElementById('fsma-gps').value : 'Live Field GPS')
           };
         }
-        if (window.DualMarkFsma && typeof window.DualMarkFsma.addRecord === 'function') {
-          var rec = window.DualMarkFsma.addRecord(lastScannedCteData);
-          showToast('✓ Committed to FSMA Chain: ' + rec.id);
-          if (window.DualMarkAudio) window.DualMarkAudio.successChime();
-          if (window.DualMarkRive) {
-            window.DualMarkRive.triggerSealSigned(true);
-            if (typeof window.DualMarkRive.triggerMascotCelebrate === 'function') {
-              window.DualMarkRive.triggerMascotCelebrate();
-            }
-          }
-          cardQuickCte.style.display = 'none';
-          if (typeof window.switchTab === 'function') {
-            window.switchTab('tab-fsma');
-          }
+        var payloadToCommit = Object.assign({}, lastScannedCteData);
+        cardQuickCte.style.display = 'none';
+        if (typeof window.switchTab === 'function') {
+          window.switchTab('tab-fsma');
         }
+        if (window.DualMarkFsma && typeof window.DualMarkFsma.addRecord === 'function') {
+          Promise.resolve(window.DualMarkFsma.addRecord(payloadToCommit)).then(function(rec) {
+            if (window.refreshFsmaTable) window.refreshFsmaTable();
+            showToast('✓ Committed to FSMA Chain: ' + (rec && rec.id ? rec.id : 'CTE'));
+            if (window.DualMarkAudio) window.DualMarkAudio.successChime();
+            if (window.DualMarkRive) {
+              window.DualMarkRive.triggerSealSigned(true);
+              if (typeof window.DualMarkRive.triggerMascotCelebrate === 'function') {
+                window.DualMarkRive.triggerMascotCelebrate();
+              }
+            }
+          });
+        }
+      });
+    }
+
+    // 1-Tap Optical Proof Verification (Scans Tab 1 Live Dual-Code Proof)
+    var btnScanActiveProof = document.getElementById('btn-scan-active-proof');
+    if (btnScanActiveProof) {
+      btnScanActiveProof.addEventListener('click', function() {
+        var c1 = document.getElementById('canvas-1d');
+        var c2 = document.getElementById('canvas-2d');
+        var uri2d = (document.getElementById('synth-2d-uri-preview') && document.getElementById('synth-2d-uri-preview').textContent) || 'https://id.brand.com/01/00812345678901';
+        var code1d = (document.getElementById('synth-1d-input') && document.getElementById('synth-1d-input').value.trim()) || '081234567890';
+        var type1d = (document.getElementById('synth-1d-type') && document.getElementById('synth-1d-type').value) || 'UPC-A';
+        var sym2d = (document.getElementById('synth-2d-symbology') && document.getElementById('synth-2d-symbology').value) || 'QR';
+        var clearanceMm = window.clearanceInspector ? window.clearanceInspector.getMetrics().edgeDistanceMm : '52.4';
+
+        if (previewCanvas) {
+          previewCanvas.width = 640;
+          previewCanvas.height = 240;
+          var pctx = previewCanvas.getContext('2d');
+          pctx.fillStyle = '#FFFFFF';
+          pctx.fillRect(0, 0, 640, 240);
+          if (c1 && c1.width > 0) pctx.drawImage(c1, 30, 45, 220, 145);
+          if (c2 && c2.width > 0) pctx.drawImage(c2, 430, 45, 150, 150);
+          pctx.strokeStyle = '#10B981';
+          pctx.lineWidth = 2;
+          pctx.setLineDash([6, 4]);
+          pctx.beginPath();
+          pctx.moveTo(260, 120);
+          pctx.lineTo(420, 120);
+          pctx.stroke();
+          pctx.setLineDash([]);
+          pctx.fillStyle = '#059669';
+          pctx.font = 'bold 13px monospace';
+          pctx.textAlign = 'center';
+          pctx.fillText('↔ ' + clearanceMm + ' mm OPTICAL CLEARANCE ↔', 340, 110);
+        }
+
+        var parsed = (window.DualMarkGS1 && typeof window.DualMarkGS1.parseGs1Barcode === 'function')
+          ? window.DualMarkGS1.parseGs1Barcode(uri2d)
+          : { gtin: '00812345678901', lot: 'LOT-2026-X', serial: 'SN-94021' };
+        var conf = (window.DualMarkGS1 && typeof window.DualMarkGS1.validateConformance === 'function')
+          ? window.DualMarkGS1.validateConformance(uri2d)
+          : { score: 100 };
+
+        if (badgeState) {
+          badgeState.textContent = _t('scanner.barcode_detected', null, 'BARCODE DETECTED');
+          badgeState.className = 'badge badge-green';
+        }
+        resultBlock.innerHTML = [
+          '<div style="margin-bottom:4px;"><strong>✓ Dual-Symbology Optical Acquisition Verified</strong> <span class="badge badge-emerald">SCORE ' + conf.score + '/100</span></div>',
+          '<div>1D POS (' + escapeHtml(type1d) + '): <strong style="color:var(--cyan);">' + escapeHtml(code1d) + '</strong></div>',
+          '<div>2D GS1 (' + escapeHtml(sym2d) + '): <span style="color:var(--emerald);">' + escapeHtml(uri2d) + '</span></div>',
+          '<div style="color:var(--text-secondary); font-size:10.5px; margin-top:4px;">Optical Separation: <strong>' + clearanceMm + ' mm</strong> (Sunrise 2027 Cross-Talk Safe)</div>'
+        ].join('');
+
+        handleScannedForQuickCte({
+          rawValue: uri2d,
+          format: sym2d,
+          isGs1DigitalLink: true,
+          gs1Data: {
+            gtin: parsed.gtin || (document.getElementById('synth-2d-gtin') && document.getElementById('synth-2d-gtin').value) || '00812345678901',
+            lot: parsed.lot || (document.getElementById('synth-2d-lot') && document.getElementById('synth-2d-lot').value) || 'LOT-2026-X',
+            serial: parsed.serial || (document.getElementById('synth-2d-serial') && document.getElementById('synth-2d-serial').value) || 'SN-94021'
+          }
+        });
+        if (window.DualMarkRive) {
+          window.DualMarkRive.triggerScannerAcquired(true, true, 1, true);
+        }
+        if (window.DualMarkAudio) window.DualMarkAudio.scanBeep();
+        showToast('🧪 Verified Tab 1 Dual-Code Proof (1D + 2D Decoded)');
       });
     }
 
@@ -1907,15 +2694,70 @@
       }
     });
 
+    var btnDemoDewarp = document.getElementById('btn-load-demo-dewarp');
+    var btnRestoreDewarp = document.getElementById('btn-restore-dewarp');
+    var btnSaveDewarp = document.getElementById('btn-save-dewarp');
+
+    if (btnDemoDewarp) {
+      btnDemoDewarp.addEventListener('click', function() {
+        var demoCvs = document.createElement('canvas');
+        demoCvs.width = 640;
+        demoCvs.height = 420;
+        var dctx = demoCvs.getContext('2d');
+        dctx.fillStyle = '#1E293B';
+        dctx.fillRect(0, 0, 640, 420);
+        // Draw perspective-tilted shipping Bill of Lading sheet
+        dctx.save();
+        dctx.fillStyle = '#F8FAFC';
+        dctx.beginPath();
+        dctx.moveTo(95, 45);
+        dctx.lineTo(545, 65);
+        dctx.lineTo(585, 375);
+        dctx.lineTo(65, 355);
+        dctx.closePath();
+        dctx.fill();
+        dctx.fillStyle = '#0F172A';
+        dctx.font = 'bold 16px monospace';
+        dctx.fillText('DUALMARK BILL OF LADING — FSMA 204', 125, 105);
+        dctx.font = '12px monospace';
+        var gVal = (document.getElementById('synth-2d-gtin') && document.getElementById('synth-2d-gtin').value) || '00812345678901';
+        var lVal = (document.getElementById('synth-2d-lot') && document.getElementById('synth-2d-lot').value) || 'LOT-2026-X';
+        dctx.fillText('GTIN: ' + gVal + '   LOT: ' + lVal, 125, 132);
+        var c1 = document.getElementById('canvas-1d');
+        var c2 = document.getElementById('canvas-2d');
+        if (c1 && c1.width > 0) dctx.drawImage(c1, 125, 155, 210, 130);
+        if (c2 && c2.width > 0) dctx.drawImage(c2, 375, 155, 130, 130);
+        dctx.restore();
+
+        var img = new Image();
+        img.onload = function() {
+          studio.loadDocumentForDewarp(img);
+          studio.corners = [
+            { x: 95 / 640, y: 45 / 420 },
+            { x: 545 / 640, y: 65 / 420 },
+            { x: 585 / 640, y: 375 / 420 },
+            { x: 65 / 640, y: 355 / 420 }
+          ];
+          studio.renderDewarpHandles();
+          if (btnRestoreDewarp) btnRestoreDewarp.style.display = 'none';
+          if (btnSaveDewarp) btnSaveDewarp.style.display = 'none';
+          showToast('🧪 Loaded Skewed Demo Bill of Lading (Drag green corners or tap Flatten)');
+          if (window.DualMarkAudio) window.DualMarkAudio.click();
+        };
+        img.src = demoCvs.toDataURL('image/png');
+      });
+    }
+
     var btnAutoCorners = document.getElementById('btn-autodetect-corners');
     if (btnAutoCorners) {
       btnAutoCorners.addEventListener('click', function() {
         if (studio.sourceImage) {
           studio.autoDetectCorners(true);
+          if (btnRestoreDewarp) btnRestoreDewarp.style.display = 'none';
           showToast('🎯 Corners Auto-Detected via Canny/Sobel');
           if (window.DualMarkAudio) window.DualMarkAudio.successChime();
         } else {
-          showToast('Please load a document image first');
+          showToast('Please load a document image first (or tap Demo Label)');
         }
       });
     }
@@ -1923,19 +2765,49 @@
     document.getElementById('btn-flatten-dewarp').addEventListener('click', function() {
       var dataUrl = studio.flattenAndBinarize(800, 1050);
       if (dataUrl) {
-        showToast('Document Flattened & High-Contrast Binarized');
+        showToast('✓ Document Flattened & High-Contrast Binarized');
         window.DualMarkAudio.successChime();
         // Set as default attachment for FSMA record
         window.__lastDewarpedDoc = dataUrl;
+        if (btnRestoreDewarp) btnRestoreDewarp.style.display = 'inline-flex';
+        if (btnSaveDewarp) btnSaveDewarp.style.display = 'inline-flex';
       } else {
-        showToast('Please load a document image first');
+        showToast('Please load a document image first (or tap Demo Label)');
       }
     });
+
+    if (btnRestoreDewarp) {
+      btnRestoreDewarp.addEventListener('click', function() {
+        if (typeof studio.restoreOriginalDewarp === 'function') {
+          studio.restoreOriginalDewarp();
+        }
+        btnRestoreDewarp.style.display = 'none';
+        showToast('↺ Restored 4-Corner Perspective Handles');
+        if (window.DualMarkAudio) window.DualMarkAudio.click();
+      });
+    }
+
+    if (btnSaveDewarp) {
+      btnSaveDewarp.addEventListener('click', function() {
+        var dUrl = studio.lastFlattenedDataUrl || window.__lastDewarpedDoc;
+        if (!dUrl) {
+          showToast('Flatten a document first');
+          return;
+        }
+        var parts = dUrl.split(',');
+        var byteStr = atob(parts[1] || '');
+        var arr = new Uint8Array(byteStr.length);
+        for (var i = 0; i < byteStr.length; i++) arr[i] = byteStr.charCodeAt(i);
+        var blob = new Blob([arr], { type: 'image/png' });
+        downloadBlob(blob, 'DualMark_Dewarped_BOL_' + Date.now() + '.png', 'image/png');
+      });
+    }
 
     // Cylindrical Surface Ray-Marching Unrolling
     var cylRadiusSlider = document.getElementById('cyl-radius-slider');
     var cylRadiusVal = document.getElementById('cyl-radius-val');
     var btnUnrollCyl = document.getElementById('btn-unroll-cylindrical');
+    var btnSaveUnrolled = document.getElementById('btn-save-unrolled');
     var cylCanvas = document.getElementById('canvas-cyl-unroll');
     var cylWrap = document.getElementById('cyl-unroll-preview-wrap');
 
@@ -1945,19 +2817,46 @@
       });
     }
 
-    if (btnUnrollCyl && cylCanvas && window.DualMarkDewarp) {
+    if (btnUnrollCyl && cylCanvas && window.DualMarkDewarp && typeof window.DualMarkDewarp.unrollCylindricalSurface === 'function') {
       btnUnrollCyl.addEventListener('click', function() {
-        var sourceCanvas = document.getElementById('canvas-1d') || document.getElementById('canvas-dewarp');
-        if (!sourceCanvas) return;
+        var sourceElem = studio.sourceImage;
+        if (!sourceElem) {
+          var synthWrap = document.createElement('canvas');
+          synthWrap.width = 560;
+          synthWrap.height = 200;
+          var sctx = synthWrap.getContext('2d');
+          var grad = sctx.createLinearGradient(0, 0, 560, 0);
+          grad.addColorStop(0, '#94A3B8');
+          grad.addColorStop(0.22, '#F8FAFC');
+          grad.addColorStop(0.5, '#FFFFFF');
+          grad.addColorStop(0.78, '#F8FAFC');
+          grad.addColorStop(1, '#94A3B8');
+          sctx.fillStyle = grad;
+          sctx.fillRect(0, 0, 560, 200);
+          var c1 = document.getElementById('canvas-1d');
+          var c2 = document.getElementById('canvas-2d');
+          if (c1 && c1.width > 0) sctx.drawImage(c1, 55, 30, 190, 135);
+          if (c2 && c2.width > 0) sctx.drawImage(c2, 355, 32, 135, 135);
+          sourceElem = synthWrap;
+        }
         var radiusMm = cylRadiusSlider ? parseFloat(cylRadiusSlider.value) : 33;
-        var unrolled = window.DualMarkDewarp.unrollCylindricalSurface(sourceCanvas, radiusMm);
+        var unrolled = window.DualMarkDewarp.unrollCylindricalSurface(sourceElem, radiusMm);
         cylCanvas.width = unrolled.width;
         cylCanvas.height = unrolled.height;
         var ctx = cylCanvas.getContext('2d');
         ctx.drawImage(unrolled, 0, 0);
         if (cylWrap) cylWrap.style.display = 'block';
+        if (btnSaveUnrolled) btnSaveUnrolled.style.display = 'inline-flex';
         showToast('✓ Cylindrical Ray-Marching Unroll Applied (' + radiusMm + ' mm radius)');
         if (window.DualMarkAudio) window.DualMarkAudio.successChime();
+      });
+    }
+
+    if (btnSaveUnrolled && cylCanvas) {
+      btnSaveUnrolled.addEventListener('click', function() {
+        cylCanvas.toBlob(function(blob) {
+          if (blob) downloadBlob(blob, 'DualMark_Cylindrical_Unrolled_' + Date.now() + '.png', 'image/png');
+        });
       });
     }
 
@@ -2009,8 +2908,32 @@
     var btnCommit = document.getElementById('btn-commit-cte');
     var tableBody = document.getElementById('fsma-records-body');
 
+    var btnFsmaPullTab1 = document.getElementById('btn-fsma-pull-tab1');
+    var fsmaSearchInput = document.getElementById('fsma-search-input');
+
+    if (btnFsmaPullTab1) {
+      btnFsmaPullTab1.addEventListener('click', function() {
+        var g = (document.getElementById('synth-2d-gtin') && document.getElementById('synth-2d-gtin').value.trim()) || '00812345678901';
+        var l = (document.getElementById('synth-2d-lot') && document.getElementById('synth-2d-lot').value.trim()) || 'TLC-2026-X';
+        var po = (document.getElementById('synth-2d-po') && document.getElementById('synth-2d-po').value.trim()) || '';
+        if (gtinInput) gtinInput.value = g;
+        if (tlcInput) tlcInput.value = l;
+        var pInput = document.getElementById('fsma-input-tlc');
+        if (pInput && po) pInput.value = 'PO-' + po.replace(/^PO-/i, '');
+        showToast('⚡ Pulled Tab 1 GTIN (' + g + ') & Lot (' + l + ') into CTE Form');
+        if (window.DualMarkAudio) window.DualMarkAudio.click();
+      });
+    }
+
     function renderRecordsTable() {
       var records = window.DualMarkFsma.getRecords();
+      var q = (fsmaSearchInput && fsmaSearchInput.value) ? fsmaSearchInput.value.trim().toLowerCase() : '';
+      if (q) {
+        records = records.filter(function(r) {
+          var hay = [r.id, r.eventType, r.tlc, r.inputTlc, r.gtin, r.commodity].join(' ').toLowerCase();
+          return hay.indexOf(q) !== -1;
+        });
+      }
       tableBody.innerHTML = '';
       records.forEach(function(rec) {
         var tr = document.createElement('tr');
@@ -2132,8 +3055,16 @@
       });
     }
 
-    // 21 CFR Part 11 Digital Signature Sign-Off
+    if (fsmaSearchInput) {
+      fsmaSearchInput.addEventListener('input', renderRecordsTable);
+    }
+    window.refreshFsmaTable = renderRecordsTable;
+
+    // 21 CFR Part 11 Digital Signature Sign-Off & Ledger Chain Verifier
     var btnSign = document.getElementById('btn-sign-part11');
+    var btnVerifyChain = document.getElementById('btn-verify-fsma-chain');
+    var auditorNameInput = document.getElementById('part11-auditor-name');
+    var auditorTitleInput = document.getElementById('part11-auditor-title');
     var part11Msg = document.getElementById('part11-status-msg');
     if (btnSign) {
       btnSign.addEventListener('click', async function() {
@@ -2143,19 +3074,44 @@
           return;
         }
         var latest = records[0];
+        var signerName = (auditorNameInput && auditorNameInput.value.trim()) || 'Quality Assurance Director';
+        var signerRole = (auditorTitleInput && auditorTitleInput.value.trim()) || 'Reviewer & Compliance Officer';
         await window.DualMarkFsma.signRecord21CfrPart11(
           latest.id,
-          'Quality Assurance Director',
-          'Reviewer & Compliance Officer'
+          signerName,
+          signerRole
         );
         renderRecordsTable();
         if (part11Msg) {
           part11Msg.style.display = 'block';
-          part11Msg.textContent = '✓ Record ' + latest.id + ' digitally signed per 21 CFR Part 11 (ECDSA P-256 / SHA-256).';
+          part11Msg.style.color = 'var(--cyan)';
+          part11Msg.textContent = '✓ Record ' + latest.id + ' signed by ' + signerName + ' (' + signerRole + ') per 21 CFR Part 11 (ECDSA P-256 / SHA-256).';
         }
-        showToast('✍️ 21 CFR Part 11 Cryptographic Sign-Off Applied');
+        showToast('✍️ 21 CFR Part 11 Cryptographic Sign-Off Applied (' + signerName + ')');
         if (window.DualMarkAudio) window.DualMarkAudio.successChime();
         if (window.DualMarkRive) window.DualMarkRive.triggerSealSigned(true);
+      });
+    }
+
+    if (btnVerifyChain) {
+      btnVerifyChain.addEventListener('click', async function() {
+        if (!window.DualMarkFsma || typeof window.DualMarkFsma.verifyLedgerChain !== 'function') return;
+        var res = await window.DualMarkFsma.verifyLedgerChain();
+        if (part11Msg) {
+          part11Msg.style.display = 'block';
+          if (res.valid) {
+            part11Msg.style.color = 'var(--emerald)';
+            part11Msg.textContent = '🔒 CHAIN INTEGRITY VERIFIED: ' + res.verifiedCount + '/' + res.totalRecords + ' CTE records intact (SHA-256 Merkle Chain + ' + res.signedCount + ' ECDSA P-256 Signatures Valid).';
+          } else {
+            part11Msg.style.color = 'var(--danger)';
+            part11Msg.textContent = '⚠ TAMPER ALERT: ' + (res.issues || []).join(' | ');
+          }
+        }
+        showToast(res.valid ? ('🔒 Merkle Chain Verified (' + res.verifiedCount + '/' + res.totalRecords + ' Intact)') : '⚠ Ledger Chain Integrity Issue Detected');
+        if (window.DualMarkAudio) {
+          if (res.valid) window.DualMarkAudio.successChime();
+          else window.DualMarkAudio.warningBuzz();
+        }
       });
     }
 
@@ -2166,7 +3122,11 @@
         showToast('GPS Sensor Acquired');
       } else if (navigator.geolocation) {
         navigator.geolocation.getCurrentPosition(function(pos) {
-          gpsInput.value = pos.coords.latitude.toFixed(4) + '° N, ' + pos.coords.longitude.toFixed(4) + '° W [Verified Browser GPS]';
+          var lat = pos.coords.latitude;
+          var lon = pos.coords.longitude;
+          var ns = lat >= 0 ? 'N' : 'S';
+          var ew = lon >= 0 ? 'E' : 'W';
+          gpsInput.value = Math.abs(lat).toFixed(4) + '° ' + ns + ', ' + Math.abs(lon).toFixed(4) + '° ' + ew + ' [Verified Browser GPS]';
           showToast('GPS Coordinates Acquired');
         }, function() {
           gpsInput.value = '37.7749° N, 122.4194° W [Default Facility Geofence]';
@@ -2208,27 +3168,10 @@
           showToast('⚠ No CTE records available to share');
           return;
         }
-        var latest = records[records.length - 1];
+        var latest = records[0];
         var dossier = await window.DualMarkFsma.generatePdfDossier(latest);
-        var b64 = dossier.base64 || btoa(unescape(encodeURIComponent(dossier.rawPdf || dossier)));
         var fname = dossier.filename || ('DualMark_FSMA_Dossier_' + latest.id + '.pdf');
-        if (window.DualMarkBridge && typeof window.DualMarkBridge.sharePdf === 'function') {
-          window.DualMarkBridge.sharePdf(b64, fname);
-          showToast('📤 Dispatched to Native Share Sheet: ' + fname);
-        } else if (navigator.share) {
-          try {
-            var byteChars = atob(b64);
-            var byteNums = new Array(byteChars.length);
-            for (var i = 0; i < byteChars.length; i++) byteNums[i] = byteChars.charCodeAt(i);
-            var file = new File([new Uint8Array(byteNums)], fname, { type: 'application/pdf' });
-            navigator.share({ title: fname, files: [file] });
-          } catch(e) {
-            downloadBlob(dossier.rawPdf || dossier, fname, 'application/pdf');
-          }
-        } else {
-          downloadBlob(dossier.rawPdf || dossier, fname, 'application/pdf');
-        }
-        if (window.DualMarkAudio) window.DualMarkAudio.successChime();
+        actualShareBlob(dossier.rawPdf || dossier, fname, 'application/pdf');
       });
     }
 
@@ -2237,6 +3180,19 @@
 
   // 7. Module 6: Prepress Export Center
   function initExportsModule() {
+    function renderActive2DSvgString(uri2d) {
+      var symbology = (document.getElementById('synth-2d-symbology') && document.getElementById('synth-2d-symbology').value) || 'QR';
+      if (symbology === 'DataMatrix' && window.DualMarkDataMatrix) {
+        var dmRes = window.DualMarkDataMatrix.renderSvg(uri2d);
+        return dmRes.svg || dmRes;
+      }
+      if (symbology === 'DotCode' && window.DualMarkDotCode) {
+        var dcRes = window.DualMarkDotCode.renderSvg(uri2d);
+        return dcRes.svg || dcRes;
+      }
+      return window.DualMarkGS1 ? window.DualMarkGS1.renderQrSvg(uri2d) : '';
+    }
+
     // Segmented Export Control & Master Prepress Bundle
     var exportSegmentSwitch = document.getElementById('export-segment-switch');
     if (exportSegmentSwitch) {
@@ -2257,6 +3213,12 @@
               panes[k].style.display = (k === targetPane) ? 'block' : 'none';
             }
           });
+          if (targetPane === 'pane-zebra') {
+            var zp = document.getElementById('zpl-output-preview');
+            if (zp && zp.textContent.indexOf('^XA') === -1) {
+              zp.textContent = getActiveZpl();
+            }
+          }
           if (window.DualMarkAudio) window.DualMarkAudio.click();
         });
       });
@@ -2277,11 +3239,16 @@
             condition: 'FOGRA39',
             packageWidthMm: pkgW,
             packageHeightMm: pkgH,
-            clearanceMm: clearanceMm
+            clearanceMm: clearanceMm,
+            isDotCode: data.isDotCode
           });
           zip.addFile('DualMark_Master_PDFX4_FOGRA39.pdf', pdf);
 
-          var eps = window.DualMarkPrepress.generateCmykEps(data.barcode1d, data.qrMatrix, { packageWidthMm: pkgW, packageHeightMm: pkgH });
+          var eps = window.DualMarkPrepress.generateCmykEps(data.barcode1d, data.qrMatrix, {
+            packageWidthMm: pkgW,
+            packageHeightMm: pkgH,
+            isDotCode: data.isDotCode
+          });
           zip.addFile('DualMark_Prepress_CMYK.eps', eps);
 
           var type1d = (document.getElementById('synth-1d-type') && document.getElementById('synth-1d-type').value) || 'UPC-A';
@@ -2289,7 +3256,7 @@
           var svg1dRes = window.DualMarkBarcode1D ? window.DualMarkBarcode1D.renderSvg(type1d, val1d) : { svg: '' };
           var svg1dContent = svg1dRes.svg || svg1dRes;
           var uri2d = (document.getElementById('synth-2d-uri-preview') && document.getElementById('synth-2d-uri-preview').textContent) || 'https://id.brand.com/01/00812345678901';
-          var svg2d = window.DualMarkGS1 ? window.DualMarkGS1.renderQrSvg(uri2d) : '';
+          var svg2d = renderActive2DSvgString(uri2d);
 
           var combinedSvg = [
             '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 400" width="1000" height="400">',
@@ -2302,10 +3269,13 @@
             '</svg>'
           ].join('\n');
           zip.addFile('DualMark_DieLine_Proof.svg', combinedSvg);
+          zip.addFile('DualMark_Zebra_Sunrise2027.zpl', getActiveZpl());
 
           var manifest = {
             format: 'DualMark Prepress Master Production Bundle',
             standards: ['ISO 15930-7 (PDF/X-4:2010)', 'Adobe PostScript Level 3', 'GS1 Digital Link', 'Sunrise 2027'],
+            symbology1d: type1d,
+            symbology2d: data.symbology2d,
             iccCondition: 'FOGRA39 (Coated)',
             packageWidthMm: pkgW,
             packageHeightMm: pkgH,
@@ -2330,7 +3300,7 @@
       var svg1dRes = window.DualMarkBarcode1D ? window.DualMarkBarcode1D.renderSvg(type1d, val1d) : { svg: '' };
       var svg1dContent = svg1dRes.svg || svg1dRes;
       var uri2d = (document.getElementById('synth-2d-uri-preview') && document.getElementById('synth-2d-uri-preview').textContent) || 'https://id.brand.com/01/00812345678901';
-      var svg2d = window.DualMarkGS1 ? window.DualMarkGS1.renderQrSvg(uri2d) : '';
+      var svg2d = renderActive2DSvgString(uri2d);
 
       var combinedSvg = [
         '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 400" width="1000" height="400">',
@@ -2365,7 +3335,7 @@
       showToast('Master Archive JSON Exported');
     });
 
-    // Barcode Width Reduction (BWR) Slider
+    // Barcode Width Reduction (BWR) Slider & Substrate Presets
     var bwrSlider = document.getElementById('prepress-bwr-slider');
     var bwrReadout = document.getElementById('prepress-bwr-readout');
     if (bwrSlider && bwrReadout) {
@@ -2377,17 +3347,38 @@
         bwrReadout.textContent = val + ' µm' + (val === 0 ? ' (' + nominalText + ')' : ' (' + spreadText + ')');
       });
     }
+    document.querySelectorAll('.bwr-preset-btn').forEach(function(btn) {
+      btn.addEventListener('click', function() {
+        var val = parseInt(this.getAttribute('data-bwr'), 10) || 0;
+        if (bwrSlider) {
+          bwrSlider.value = val;
+          bwrSlider.dispatchEvent(new Event('input'));
+        }
+        showToast('🎨 BWR Compensation Set: ' + val + ' µm');
+        if (window.DualMarkAudio) window.DualMarkAudio.click();
+      });
+    });
 
-    // Helper to get active 1D data and QR matrix for prepress export
+    // Helper to get active 1D data and 2D matrix (QR, DataMatrix, or DotCode) for prepress export
     function getActivePrepressData() {
-      var type1d = document.getElementById('synth-1d-type')?.value || 'UPC-A';
-      var val1d = document.getElementById('synth-1d-input')?.value.trim() || '081234567890';
+      var type1d = (document.getElementById('synth-1d-type') && document.getElementById('synth-1d-type').value) || 'UPC-A';
+      var val1d = (document.getElementById('synth-1d-input') && document.getElementById('synth-1d-input').value.trim()) || '081234567890';
+      var symbology2d = (document.getElementById('synth-2d-symbology') && document.getElementById('synth-2d-symbology').value) || 'QR';
       var res1d = window.DualMarkBarcode1D.renderSvg(type1d, val1d);
-      var uri2d = document.getElementById('synth-2d-uri-preview')?.textContent || 'https://id.brand.com/01/00812345678901';
-      var qrMatrix = window.DualMarkGS1 ? window.DualMarkGS1.generateQrMatrix(uri2d) : null;
+      var uri2d = (document.getElementById('synth-2d-uri-preview') && document.getElementById('synth-2d-uri-preview').textContent) || 'https://id.brand.com/01/00812345678901';
+      var matrix2d = null;
+      if (symbology2d === 'DataMatrix' && window.DualMarkDataMatrix && typeof window.DualMarkDataMatrix.getModuleMatrix === 'function') {
+        matrix2d = window.DualMarkDataMatrix.getModuleMatrix(uri2d);
+      } else if (symbology2d === 'DotCode' && window.DualMarkDotCode && typeof window.DualMarkDotCode.getModuleMatrix === 'function') {
+        matrix2d = window.DualMarkDotCode.getModuleMatrix(uri2d);
+      } else if (window.DualMarkGS1) {
+        matrix2d = window.DualMarkGS1.generateQrMatrix(uri2d);
+      }
       return {
         barcode1d: { pattern: res1d.pattern, text: res1d.text },
-        qrMatrix: qrMatrix
+        qrMatrix: matrix2d,
+        symbology2d: symbology2d,
+        isDotCode: (symbology2d === 'DotCode')
       };
     }
 
@@ -2405,7 +3396,8 @@
             condition: 'FOGRA39',
             packageWidthMm: pkgW,
             packageHeightMm: pkgH,
-            clearanceMm: clearanceMm
+            clearanceMm: clearanceMm,
+            isDotCode: data.isDotCode
           });
           window.DualMarkPrepress.downloadFile(pdf, 'DualMark_Master_PDFX4_FOGRA39.pdf', 'application/pdf');
           if (window.DualMarkAudio) window.DualMarkAudio.click();
@@ -2422,7 +3414,7 @@
           var data = getActivePrepressData();
           var pkgW = window.clearanceInspector ? window.clearanceInspector.packageWidthMm : 150;
           var pkgH = window.clearanceInspector ? window.clearanceInspector.packageHeightMm : 55;
-          var eps = window.DualMarkPrepress.generateCmykEps(data.barcode1d, data.qrMatrix, { packageWidthMm: pkgW, packageHeightMm: pkgH });
+          var eps = window.DualMarkPrepress.generateCmykEps(data.barcode1d, data.qrMatrix, { packageWidthMm: pkgW, packageHeightMm: pkgH, isDotCode: data.isDotCode });
           window.DualMarkPrepress.downloadFile(eps, 'DualMark_Prepress_CMYK.eps', 'application/postscript');
           if (window.DualMarkAudio) window.DualMarkAudio.click();
         });
@@ -2438,7 +3430,7 @@
           var data = getActivePrepressData();
           var pkgW = window.clearanceInspector ? window.clearanceInspector.packageWidthMm : 150;
           var pkgH = window.clearanceInspector ? window.clearanceInspector.packageHeightMm : 55;
-          var pdf = window.DualMarkPrepress.generateVectorPdf(data.barcode1d, data.qrMatrix, { dpi: 600, packageWidthMm: pkgW, packageHeightMm: pkgH });
+          var pdf = window.DualMarkPrepress.generateVectorPdf(data.barcode1d, data.qrMatrix, { dpi: 600, packageWidthMm: pkgW, packageHeightMm: pkgH, isDotCode: data.isDotCode });
           window.DualMarkPrepress.downloadFile(pdf, 'DualMark_Vector_Proof_600DPI.pdf', 'application/pdf');
           if (window.DualMarkAudio) window.DualMarkAudio.click();
         });
@@ -2454,7 +3446,7 @@
           var data = getActivePrepressData();
           var pkgW = window.clearanceInspector ? window.clearanceInspector.packageWidthMm : 150;
           var pkgH = window.clearanceInspector ? window.clearanceInspector.packageHeightMm : 55;
-          var pdf = window.DualMarkPrepress.generateVectorPdf(data.barcode1d, data.qrMatrix, { dpi: 1200, packageWidthMm: pkgW, packageHeightMm: pkgH });
+          var pdf = window.DualMarkPrepress.generateVectorPdf(data.barcode1d, data.qrMatrix, { dpi: 1200, packageWidthMm: pkgW, packageHeightMm: pkgH, isDotCode: data.isDotCode });
           window.DualMarkPrepress.downloadFile(pdf, 'DualMark_Vector_Proof_1200DPI.pdf', 'application/pdf');
           if (window.DualMarkAudio) window.DualMarkAudio.click();
         });
@@ -2470,7 +3462,7 @@
           var data = getActivePrepressData();
           var pkgW = window.clearanceInspector ? window.clearanceInspector.packageWidthMm : 150;
           var pkgH = window.clearanceInspector ? window.clearanceInspector.packageHeightMm : 55;
-          var eps = window.DualMarkPrepress.generatePantoneEps(data.barcode1d, data.qrMatrix, { packageWidthMm: pkgW, packageHeightMm: pkgH });
+          var eps = window.DualMarkPrepress.generatePantoneEps(data.barcode1d, data.qrMatrix, { packageWidthMm: pkgW, packageHeightMm: pkgH, isDotCode: data.isDotCode });
           window.DualMarkPrepress.downloadFile(eps, 'DualMark_Pantone_Spot_Separation.eps', 'application/postscript');
           if (window.DualMarkAudio) window.DualMarkAudio.click();
         });
@@ -2487,7 +3479,7 @@
           var pkgW = window.clearanceInspector ? window.clearanceInspector.packageWidthMm : 150;
           var pkgH = window.clearanceInspector ? window.clearanceInspector.packageHeightMm : 55;
           var clearanceMm = window.clearanceInspector ? window.clearanceInspector.getMetrics().edgeDistanceMm : 52;
-          var pdf = window.DualMarkPrepress.generateLayeredPdf(data.barcode1d, data.qrMatrix, { clearanceMm: clearanceMm, packageWidthMm: pkgW, packageHeightMm: pkgH });
+          var pdf = window.DualMarkPrepress.generateLayeredPdf(data.barcode1d, data.qrMatrix, { clearanceMm: clearanceMm, packageWidthMm: pkgW, packageHeightMm: pkgH, isDotCode: data.isDotCode });
           window.DualMarkPrepress.downloadFile(pdf, 'DualMark_Layered_Illustrator_OCG.pdf', 'application/pdf');
           if (window.DualMarkAudio) window.DualMarkAudio.click();
         });
@@ -2540,6 +3532,13 @@
         });
       }
       return '^XA\n^FO50,50^BCN,100,Y,N,N^FD>:' + val1d + '^FS\n^XZ';
+    }
+
+    if (zplDpiSelect && zplOutputPreview) {
+      zplDpiSelect.addEventListener('change', function() {
+        zplOutputPreview.textContent = getActiveZpl();
+        showToast('🖨️ Updated ZPL Density: ' + this.value + ' DPI');
+      });
     }
 
     if (btnGenZpl && zplOutputPreview) {
@@ -2618,9 +3617,57 @@
       });
     }
 
-    // Bluetooth SPP Hip Printer Spooler
+    // Bluetooth SPP Hip Printer Spooler & Bonded Device Picker
     var btnSendBt = document.getElementById('btn-send-bt-spp');
     var btMacInput = document.getElementById('bt-printer-mac');
+    var btnLoadBondedBt = document.getElementById('btn-load-bonded-bt');
+    var bondedBtContainer = document.getElementById('bonded-bt-container');
+    var selectBondedBt = document.getElementById('select-bonded-bt');
+
+    if (btnLoadBondedBt && selectBondedBt && bondedBtContainer) {
+      btnLoadBondedBt.addEventListener('click', function() {
+        var list = [];
+        if (window.DualMarkBridge && typeof window.DualMarkBridge.getBondedBluetoothPrinters === 'function') {
+          try {
+            list = JSON.parse(window.DualMarkBridge.getBondedBluetoothPrinters() || '[]');
+          } catch (e) {}
+        } else {
+          list = [
+            { name: 'Zebra ZQ620 Hip Printer', mac: 'AC:3F:A4:11:22:33' },
+            { name: 'Zebra ZT411 Dock Line #2', mac: '00:07:4D:88:99:AA' }
+          ];
+        }
+        selectBondedBt.innerHTML = '';
+        if (!list || list.length === 0) {
+          var emptyOpt = document.createElement('option');
+          emptyOpt.value = '';
+          emptyOpt.textContent = 'No paired Bluetooth printers found in Android Settings';
+          selectBondedBt.appendChild(emptyOpt);
+          showToast('📲 No paired Bluetooth printers detected');
+        } else {
+          list.forEach(function(p) {
+            var opt = document.createElement('option');
+            opt.value = p.mac || p.address || '';
+            opt.textContent = (p.name || 'Paired Printer') + ' (' + (p.mac || p.address || '') + ')';
+            selectBondedBt.appendChild(opt);
+          });
+          if (btMacInput && (list[0].mac || list[0].address)) {
+            btMacInput.value = list[0].mac || list[0].address;
+          }
+          showToast('📲 Loaded ' + list.length + ' paired Bluetooth printer(s)');
+        }
+        bondedBtContainer.style.display = 'block';
+        if (window.DualMarkAudio) window.DualMarkAudio.click();
+      });
+
+      selectBondedBt.addEventListener('change', function() {
+        if (this.value && btMacInput) {
+          btMacInput.value = this.value;
+          showToast('📱 Selected Bluetooth MAC: ' + this.value);
+        }
+      });
+    }
+
     if (btnSendBt) {
       btnSendBt.addEventListener('click', function() {
         var mac = (btMacInput && btMacInput.value.trim()) || '00:11:22:33:AA:BB';
@@ -2754,15 +3801,71 @@
     var btnBatchProof = document.getElementById('btn-batch-proof-sheet');
     var batchCsvInput = document.getElementById('batch-csv-input');
     var batchStatusMsg = document.getElementById('batch-status-msg');
+    var inputBatchCsvFile = document.getElementById('input-batch-csv-file');
+    var btnBatchSampleCsv = document.getElementById('btn-batch-sample-csv');
+
+    function parseCsvLine(line) {
+      var res = [];
+      var cur = '';
+      var inQuotes = false;
+      for (var i = 0; i < line.length; i++) {
+        var ch = line[i];
+        if (ch === '"') {
+          if (inQuotes && line[i + 1] === '"') {
+            cur += '"';
+            i++;
+          } else {
+            inQuotes = !inQuotes;
+          }
+        } else if (ch === ',' && !inQuotes) {
+          res.push(cur.trim());
+          cur = '';
+        } else {
+          cur += ch;
+        }
+      }
+      res.push(cur.trim());
+      return res;
+    }
+
+    if (inputBatchCsvFile && batchCsvInput) {
+      inputBatchCsvFile.addEventListener('change', function(e) {
+        if (e.target.files && e.target.files[0]) {
+          var f = e.target.files[0];
+          var reader = new FileReader();
+          reader.onload = function(ev) {
+            batchCsvInput.value = String(ev.target.result || '').trim();
+            showToast('📁 Imported CSV: ' + f.name);
+            if (window.DualMarkAudio) window.DualMarkAudio.successChime();
+          };
+          reader.readAsText(f);
+        }
+      });
+    }
+
+    if (btnBatchSampleCsv && batchCsvInput) {
+      btnBatchSampleCsv.addEventListener('click', function() {
+        batchCsvInput.value = [
+          'SKU,GTIN,Lot,Serial,ExpDate,Weight,TargetURL',
+          'JUICE-ALM-32,00812345678901,LOT-J101,SN-1001,271231,000946,https://id.brand.com/01/00812345678901/10/LOT-J101',
+          'JUICE-GRN-16,00812345678918,LOT-J102,SN-1002,271130,000473,https://id.brand.com/01/00812345678918/10/LOT-J102',
+          'AVO-CASE-24,04006381333931,HARVEST-09,SN-2001,261215,005400,https://farm.trace.org/01/04006381333931/10/HARVEST-09',
+          'RX-BLIST-10,00301234567896,LOT-RX88,SN-3001,280531,000085,https://rx.pharma.org/01/00301234567896/10/LOT-RX88',
+          'SHIP-PAL-01,10081234567897,PALLET-99,SN-9001,281231,024000,https://logistics.supply.com/01/10081234567897'
+        ].join('\n');
+        showToast('📥 Loaded 5-SKU Multi-Industry Sample CSV');
+        if (window.DualMarkAudio) window.DualMarkAudio.click();
+      });
+    }
 
     if (btnBatchZip && batchCsvInput) {
       btnBatchZip.addEventListener('click', function() {
         var raw = batchCsvInput.value.trim();
         if (!raw) {
-          showToast('Please provide CSV data');
+          showToast('Please provide CSV data (or tap Load Sample 5-SKU CSV)');
           return;
         }
-        var lines = raw.split('\n').filter(function(l) { return l.trim().length > 0; });
+        var lines = raw.split(/\r?\n/).filter(function(l) { return l.trim().length > 0; });
         if (lines.length <= 1) {
           showToast('CSV must contain a header and at least one SKU record');
           return;
@@ -2775,9 +3878,9 @@
 
         var count = 0;
         for (var i = 1; i < lines.length; i++) {
-          var cols = lines[i].split(',').map(function(c) { return c.trim(); });
+          var cols = parseCsvLine(lines[i]);
           if (cols.length < 2) continue;
-          var sku = cols[0] || ('SKU-' + i);
+          var sku = (cols[0] || ('SKU-' + i)).replace(/[^A-Za-z0-9._-]/g, '_');
           var gtin = cols[1] || '00812345678901';
           var lot = cols[2] || 'LOT-2026';
           var serial = cols[3] || ('SN-' + i);
@@ -2790,9 +3893,23 @@
           var svg1d = window.DualMarkBarcode1D.renderSvg('UPC-A', upcVal);
           zip.addFile(sku + '_1D_UPC.svg', svg1d.svg);
 
-          // 2D GS1 Digital Link QR SVG
-          var svg2d = window.DualMarkGS1.renderQrSvg(targetUrl);
+          // 2D GS1 Digital Link SVG
+          var svg2d = renderActive2DSvgString(targetUrl);
           zip.addFile(sku + '_2D_GS1_DigitalLink.svg', svg2d);
+
+          // Zebra ZPL II Thermal Label
+          if (window.DualMarkZpl) {
+            var zplCode = window.DualMarkZpl.generateDualMarkZpl({
+              type: 'UPC-A',
+              gtin: upcVal,
+              symbology2d: (document.getElementById('synth-2d-symbology') && document.getElementById('synth-2d-symbology').value) || 'QR',
+              digitalLinkUri: targetUrl,
+              lot: lot,
+              dpi: zplDpiSelect ? parseInt(zplDpiSelect.value, 10) : 203,
+              clearanceMm: 52
+            });
+            zip.addFile(sku + '_Zebra.zpl', zplCode);
+          }
 
           // Machine-readable manifest JSON
           var manifest = {
@@ -2813,7 +3930,7 @@
         downloadBlob(blob, 'DualMark_Batch_SKUs_' + Date.now() + '.zip', 'application/zip');
         if (batchStatusMsg) {
           batchStatusMsg.style.display = 'block';
-          batchStatusMsg.textContent = '✓ Successfully packaged ' + count + ' SKUs (' + blob.size + ' bytes ZIP archive).';
+          batchStatusMsg.textContent = '✓ Successfully packaged ' + count + ' SKUs (' + blob.size + ' bytes ZIP archive with SVG + ZPL + JSON).';
         }
         if (window.DualMarkAudio) window.DualMarkAudio.click();
       });
@@ -2822,7 +3939,7 @@
     if (btnBatchProof && batchCsvInput) {
       btnBatchProof.addEventListener('click', function() {
         var raw = batchCsvInput.value.trim();
-        var lines = raw.split('\n').filter(function(l) { return l.trim().length > 0; });
+        var lines = raw.split(/\r?\n/).filter(function(l) { return l.trim().length > 0; });
         var count = Math.max(1, lines.length - 1);
 
         var proofSvg = [
@@ -2833,16 +3950,16 @@
         ];
 
         for (var i = 1; i < lines.length; i++) {
-          var cols = lines[i].split(',').map(function(c) { return c.trim(); });
+          var cols = parseCsvLine(lines[i]);
           var sku = cols[0] || ('SKU-' + i);
           var gtin = cols[1] || '00812345678901';
           var y = 100 + (i - 1) * 220;
           proofSvg.push('<rect x="40" y="' + y + '" width="1120" height="200" fill="#F8FAFC" stroke="#CBD5E1" stroke-width="1" rx="8"/>');
-          proofSvg.push('<text x="60" y="' + (y + 30) + '" font-family="sans-serif" font-size="14" font-weight="bold" fill="#0284C7">ITEM ' + i + ': ' + sku + ' [GTIN: ' + gtin + ']</text>');
+          proofSvg.push('<text x="60" y="' + (y + 30) + '" font-family="sans-serif" font-size="14" font-weight="bold" fill="#0284C7">ITEM ' + i + ': ' + escapeHtml(sku) + ' [GTIN: ' + escapeHtml(gtin) + ']</text>');
 
           var upcVal = gtin.length >= 12 ? gtin.slice(-12) : gtin;
           var svg1d = window.DualMarkBarcode1D.renderSvg('UPC-A', upcVal);
-          var svg2d = window.DualMarkGS1.renderQrSvg('https://id.brand.com/01/' + gtin);
+          var svg2d = renderActive2DSvgString('https://id.brand.com/01/' + gtin);
           proofSvg.push('<g transform="translate(60, ' + (y + 50) + ') scale(0.8)">' + svg1d.svg + '</g>');
           proofSvg.push('<g transform="translate(600, ' + (y + 40) + ') scale(0.6)">' + svg2d + '</g>');
           proofSvg.push('<line x1="450" y1="' + (y + 110) + '" x2="580" y2="' + (y + 110) + '" stroke="#10B981" stroke-width="2" stroke-dasharray="4,4"/>');

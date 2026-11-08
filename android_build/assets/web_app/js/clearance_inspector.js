@@ -39,6 +39,8 @@
     };
 
     this.activeDragging = null; // '1d' or '2d'
+    this.label1d = '1D UPC-A';
+    this.label2d = '2D GS1';
     this.scale = 4.0; // Screen pixels per millimeter (px/mm)
     this.zoomLevel = 1.0; // Zoom multiplier (0.5x to 3.0x)
     this.initialPinchDistance = 0;
@@ -68,6 +70,25 @@
       this.packageHeightMm = Math.max(30, hMm);
       this.autoAlign();
       this.render();
+    },
+
+    setSymbologyLabels: function(sym1d, sym2d) {
+      if (sym1d) this.label1d = '1D ' + sym1d;
+      if (sym2d) {
+        this.label2d = (sym2d === 'DataMatrix') ? '2D DM' : (sym2d === 'DotCode' ? 'DotCode' : '2D GS1');
+      }
+      this.render();
+    },
+
+    nudgeBarcode: function(which, dxMm, dyMm) {
+      var target = (which === '1d') ? this.barcode1d : this.barcode2d;
+      if (!target) return this.calculateDistanceMm();
+      var nx = target.x + (Number(dxMm) || 0);
+      var ny = target.y + (Number(dyMm) || 0);
+      target.x = Math.max(target.w / 2 + 2, Math.min(this.packageWidthMm - target.w / 2 - 2, nx));
+      target.y = Math.max(target.h / 2 + 2, Math.min(this.packageHeightMm - target.h / 2 - 2, ny));
+      this.render();
+      return this.calculateDistanceMm();
     },
 
     zoomIn: function() {
@@ -379,10 +400,16 @@
         }
 
         var pos = getCanvasPos(e);
-        var hit1d = Math.abs(pos.xMm - self.barcode1d.x) <= self.barcode1d.w / 2 && Math.abs(pos.yMm - self.barcode1d.y) <= self.barcode1d.h / 2;
-        var hit2d = Math.abs(pos.xMm - self.barcode2d.x) <= self.barcode2d.w / 2 && Math.abs(pos.yMm - self.barcode2d.y) <= self.barcode2d.h / 2;
+        var padMm = (e.touches && e.touches.length > 0) ? 6.0 : 2.0;
+        var d1 = Math.hypot(pos.xMm - self.barcode1d.x, pos.yMm - self.barcode1d.y);
+        var d2 = Math.hypot(pos.xMm - self.barcode2d.x, pos.yMm - self.barcode2d.y);
+        var hit1d = Math.abs(pos.xMm - self.barcode1d.x) <= (self.barcode1d.w / 2 + padMm) && Math.abs(pos.yMm - self.barcode1d.y) <= (self.barcode1d.h / 2 + padMm);
+        var hit2d = Math.abs(pos.xMm - self.barcode2d.x) <= (self.barcode2d.w / 2 + padMm) && Math.abs(pos.yMm - self.barcode2d.y) <= (self.barcode2d.h / 2 + padMm);
 
-        if (hit1d) {
+        if (hit1d && hit2d) {
+          self.activeDragging = (d1 <= d2) ? '1d' : '2d';
+          isMouseDown = true;
+        } else if (hit1d) {
           self.activeDragging = '1d';
           isMouseDown = true;
         } else if (hit2d) {
@@ -590,7 +617,10 @@
       ctx.fillStyle = '#000000';
       ctx.font = '9px monospace';
       ctx.textAlign = 'center';
-      ctx.fillText('1D UPC-A', b1Px.x + b1Px.w / 2, b1Px.y + b1Px.h - 4);
+      ctx.fillText(this.label1d || '1D UPC-A', b1Px.x + b1Px.w / 2, b1Px.y + b1Px.h - 4);
+      ctx.fillStyle = '#94A3B8';
+      ctx.font = '9px monospace';
+      ctx.fillText('(' + this.barcode1d.x.toFixed(0) + ',' + this.barcode1d.y.toFixed(0) + 'mm)', b1Px.x + b1Px.w / 2, Math.min(heightPx - 3, b1Px.y + b1Px.h + 10));
 
       // 4. Draw 2D QR Code Placeholder Box
       var b2Px = {
@@ -616,7 +646,10 @@
       ctx.fillStyle = '#000000';
       ctx.font = '8px monospace';
       ctx.textAlign = 'center';
-      ctx.fillText('2D GS1', b2Px.x + b2Px.w / 2, b2Px.y + b2Px.h / 2 + 2);
+      ctx.fillText(this.label2d || '2D GS1', b2Px.x + b2Px.w / 2, b2Px.y + b2Px.h / 2 + 2);
+      ctx.fillStyle = '#94A3B8';
+      ctx.font = '9px monospace';
+      ctx.fillText('(' + this.barcode2d.x.toFixed(0) + ',' + this.barcode2d.y.toFixed(0) + 'mm)', b2Px.x + b2Px.w / 2, Math.min(heightPx - 3, b2Px.y + b2Px.h + 10));
 
       this.notifyUpdate(metrics);
     }

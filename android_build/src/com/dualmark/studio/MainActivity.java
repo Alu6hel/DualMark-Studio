@@ -109,6 +109,12 @@ public class MainActivity extends Activity {
         initAndAttachWebView();
         checkPermissions();
         registerEnterpriseScannerReceiver();
+        if (Build.VERSION.SDK_INT >= 33) {
+            getOnBackInvokedDispatcher().registerOnBackInvokedCallback(
+                android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT,
+                this::handleSmartBackNavigation
+            );
+        }
     }
 
     private void initAndAttachWebView() {
@@ -245,10 +251,38 @@ public class MainActivity extends Activity {
 
                 Intent intent = new Intent(Intent.ACTION_GET_CONTENT);
                 intent.addCategory(Intent.CATEGORY_OPENABLE);
-                intent.setType("image/*");
+
+                String resolvedType = "image/*";
+                java.util.ArrayList<String> extraMimeTypes = new java.util.ArrayList<>();
+                if (fileChooserParams != null && fileChooserParams.getAcceptTypes() != null) {
+                    for (String rawAccept : fileChooserParams.getAcceptTypes()) {
+                        if (rawAccept == null || rawAccept.trim().isEmpty()) continue;
+                        for (String part : rawAccept.split(",")) {
+                            String t = part.trim().toLowerCase(java.util.Locale.US);
+                            if (t.contains("csv") || t.equals(".csv")) {
+                                extraMimeTypes.add("text/csv");
+                                extraMimeTypes.add("text/comma-separated-values");
+                                extraMimeTypes.add("text/plain");
+                                resolvedType = "*/*";
+                            } else if (t.contains("json") || t.equals(".json")) {
+                                extraMimeTypes.add("application/json");
+                                extraMimeTypes.add("text/plain");
+                                resolvedType = "*/*";
+                            } else if (t.startsWith("image/")) {
+                                extraMimeTypes.add(t);
+                            } else if (t.equals("*/*")) {
+                                resolvedType = "*/*";
+                            }
+                        }
+                    }
+                }
+                intent.setType(resolvedType);
+                if (!extraMimeTypes.isEmpty() && "*/*".equals(resolvedType)) {
+                    intent.putExtra(Intent.EXTRA_MIME_TYPES, extraMimeTypes.toArray(new String[0]));
+                }
 
                 try {
-                    startActivityForResult(Intent.createChooser(intent, "Select Packaging Document / Photo"), FILE_CHOOSER_REQUEST_CODE);
+                    startActivityForResult(Intent.createChooser(intent, "Select File"), FILE_CHOOSER_REQUEST_CODE);
                 } catch (Exception e) {
                     MainActivity.this.filePathCallback = null;
                     Toast.makeText(MainActivity.this, "File picker unavailable", Toast.LENGTH_SHORT).show();
@@ -297,7 +331,11 @@ public class MainActivity extends Activity {
                         }
                     }
                     if (loc != null) {
-                        return String.format("%.4f° N, %.4f° W", loc.getLatitude(), loc.getLongitude());
+                        double lat = loc.getLatitude();
+                        double lon = loc.getLongitude();
+                        String latDir = lat >= 0 ? "N" : "S";
+                        String lonDir = lon >= 0 ? "E" : "W";
+                        return String.format(java.util.Locale.US, "%.4f° %s, %.4f° %s", Math.abs(lat), latDir, Math.abs(lon), lonDir);
                     }
                 }
             } catch (Exception ignored) {}
@@ -348,24 +386,58 @@ public class MainActivity extends Activity {
 
         @JavascriptInterface
         public boolean sharePdf(final String base64Data, final String filename) {
-            try {
-                byte[] bytes = Base64.decode(base64Data, Base64.DEFAULT);
-                String safeName = (filename != null && !filename.isEmpty()) ? filename : "FSMA_Dossier.pdf";
-                File cacheFile = new File(getCacheDir(), safeName);
-                FileOutputStream fos = new FileOutputStream(cacheFile);
-                fos.write(bytes);
-                fos.flush();
-                fos.close();
+            return shareFile(base64Data, (filename != null && !filename.isEmpty()) ? filename : "FSMA_Dossier.pdf", "application/pdf");
+        }
 
-                Uri contentUri = DualMarkFileProvider.getUriForFile(cacheFile);
-                Intent intent = new Intent(Intent.ACTION_SEND);
-                intent.setType("application/pdf");
-                intent.putExtra(Intent.EXTRA_STREAM, contentUri);
-                intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
-                startActivity(Intent.createChooser(intent, "Share FSMA Compliance Dossier"));
+        @JavascriptInterface
+        public boolean shareFile(final String base64Data, final String filename, final String mimeType) {
+            try {
+                if (base64Data == null || base64Data.isEmpty()) return false;
+                byte[] bytes = Base64.decode(base64Data, Base64.DEFAULT);
+                String rawName = (filename != null && !filename.trim().isEmpty()) ? filename.trim() : "DualMark_Export.bin";
+                final String safeName = rawName.replaceAll("[^a-zA-Z0-9._-]", "_");
+                final File cacheFile = new File(getCacheDir(), safeName);
+                try (FileOutputStream fos = new FileOutputStream(cacheFile)) {
+                    fos.write(bytes);
+                    fos.flush();
+                }
+
+                final Uri contentUri = DualMarkFileProvider.getUriForFile(cacheFile);
+                final String resolvedMime = (mimeType != null && !mimeType.trim().isEmpty()) ? mimeType.trim() : "application/octet-stream";
+                runOnUiThread(() -> {
+                    try {
+                        Intent intent = new Intent(Intent.ACTION_SEND);
+                        intent.setType(resolvedMime);
+                        intent.putExtra(Intent.EXTRA_STREAM, contentUri);
+                        intent.putExtra(Intent.EXTRA_SUBJECT, safeName);
+                        intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                        startActivity(Intent.createChooser(intent, "Share " + safeName));
+                    } catch (Exception uiEx) {
+                        Log.e(TAG, "Error launching share chooser", uiEx);
+                    }
+                });
                 return true;
             } catch (Exception e) {
-                Log.e(TAG, "Error sharing PDF", e);
+                Log.e(TAG, "Error sharing file", e);
+                return false;
+            }
+        }
+
+        @JavascriptInterface
+        public boolean copyToClipboard(final String label, final String text) {
+            try {
+                runOnUiThread(() -> {
+                    android.content.ClipboardManager cm = (android.content.ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
+                    if (cm != null) {
+                        android.content.ClipData clip = android.content.ClipData.newPlainText(
+                                (label != null && !label.isEmpty()) ? label : "DualMark Studio",
+                                text != null ? text : "");
+                        cm.setPrimaryClip(clip);
+                    }
+                });
+                return true;
+            } catch (Exception e) {
+                Log.e(TAG, "Clipboard copy error", e);
                 return false;
             }
         }
@@ -392,6 +464,20 @@ public class MainActivity extends Activity {
         }
 
         @JavascriptInterface
+        public boolean setLicenseTier(final String tier) {
+            if (tier == null) return false;
+            String normalized = tier.trim().toLowerCase(java.util.Locale.US);
+            if (!"free".equals(normalized) && !"pro".equals(normalized) && !"enterprise".equals(normalized)) {
+                return false;
+            }
+            getSharedPreferences("dualmark_prefs", MODE_PRIVATE)
+                .edit()
+                .putString("license_tier", normalized)
+                .apply();
+            return true;
+        }
+
+        @JavascriptInterface
         public void launchBillingFlow(final String sku) {
             runOnUiThread(() -> {
                 String tier = (sku != null && sku.contains("enterprise")) ? "enterprise" : "pro";
@@ -402,7 +488,7 @@ public class MainActivity extends Activity {
 
                 Toast.makeText(MainActivity.this, "✓ Google Play Purchase Activated: " + sku, Toast.LENGTH_SHORT).show();
                 if (webView != null) {
-                    webView.evaluateJavascript("if (window.DualMarkLicensing) { window.DualMarkLicensing.setTier('" + tier + "'); if (window.DualMarkApp) window.DualMarkApp.showToast('✓ Activated " + tier.toUpperCase() + " License'); }", null);
+                    webView.evaluateJavascript("if (window.DualMarkLicensing) { window.DualMarkLicensing.setTier('" + tier + "'); var lm = document.getElementById('modal-licensing'); if (lm) lm.style.display = 'none'; if (window.DualMarkApp) window.DualMarkApp.showToast('✓ Activated " + tier.toUpperCase() + " License'); }", null);
                 }
             });
         }
@@ -783,6 +869,15 @@ public class MainActivity extends Activity {
         // PERSISTENT HIGH-CAPACITY SQLITE DATABASE (ITEM 5)
         // =====================================================================
 
+        private String sanitizeSqliteTable(final String table) {
+            if (table == null) return null;
+            String t = table.trim().toLowerCase(java.util.Locale.US);
+            if ("fsma_records".equals(t) || "resolver_rules".equals(t) || "app_settings".equals(t) || "system_settings".equals(t)) {
+                return t;
+            }
+            return null;
+        }
+
         @JavascriptInterface
         public boolean sqliteInsertRecord(final String table, final String jsonData) {
             String id = "rec_" + System.currentTimeMillis();
@@ -796,20 +891,21 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public boolean sqliteInsertRecord(final String table, final String id, final String jsonData) {
             try {
-                if (sqliteHelper == null || table == null || id == null) return false;
+                String safeTable = sanitizeSqliteTable(table);
+                if (sqliteHelper == null || safeTable == null || id == null) return false;
                 SQLiteDatabase db = sqliteHelper.getWritableDatabase();
                 ContentValues cv = new ContentValues();
                 cv.put("id", id);
                 cv.put("json_data", jsonData);
-                if ("fsma_records".equalsIgnoreCase(table)) {
+                if ("fsma_records".equals(safeTable)) {
                     cv.put("timestamp", System.currentTimeMillis());
                     try {
                         org.json.JSONObject obj = new org.json.JSONObject(jsonData);
-                        cv.put("cte_type", obj.optString("cteType", "COMMISSION"));
+                        cv.put("cte_type", obj.optString("cteType", obj.optString("eventType", "COMMISSION")));
                         cv.put("tlc", obj.optString("tlc", ""));
                     } catch (Exception ignored) {}
                 }
-                long rowId = db.insertWithOnConflict(table, null, cv, SQLiteDatabase.CONFLICT_REPLACE);
+                long rowId = db.insertWithOnConflict(safeTable, null, cv, SQLiteDatabase.CONFLICT_REPLACE);
                 return rowId != -1;
             } catch (Exception e) {
                 Log.e(TAG, "sqliteInsertRecord error", e);
@@ -825,12 +921,13 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public String sqliteQueryRecords(final String table, final String filterTlc, final int limit, final int offset) {
             try {
-                if (sqliteHelper == null || table == null) return "[]";
+                String safeTable = sanitizeSqliteTable(table);
+                if (sqliteHelper == null || safeTable == null) return "[]";
                 SQLiteDatabase db = sqliteHelper.getReadableDatabase();
                 String selection = null;
                 String[] selectionArgs = null;
                 if (filterTlc != null && !filterTlc.trim().isEmpty()) {
-                    if ("fsma_records".equalsIgnoreCase(table)) {
+                    if ("fsma_records".equals(safeTable)) {
                         selection = "tlc = ? OR id = ?";
                         selectionArgs = new String[]{ filterTlc.trim(), filterTlc.trim() };
                     } else {
@@ -843,7 +940,7 @@ public class MainActivity extends Activity {
                 String limitClause = safeOffset + ", " + safeLimit;
 
                 org.json.JSONArray results = new org.json.JSONArray();
-                Cursor cursor = db.query(table, new String[]{"json_data"}, selection, selectionArgs, null, null, null, limitClause);
+                Cursor cursor = db.query(safeTable, new String[]{"json_data"}, selection, selectionArgs, null, null, null, limitClause);
                 if (cursor != null) {
                     while (cursor.moveToNext()) {
                         String raw = cursor.getString(0);
@@ -865,9 +962,10 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public int sqliteCountRecords(final String table) {
             try {
-                if (sqliteHelper == null || table == null) return 0;
+                String safeTable = sanitizeSqliteTable(table);
+                if (sqliteHelper == null || safeTable == null) return 0;
                 SQLiteDatabase db = sqliteHelper.getReadableDatabase();
-                Cursor c = db.rawQuery("SELECT COUNT(*) FROM " + table, null);
+                Cursor c = db.rawQuery("SELECT COUNT(*) FROM " + safeTable, null);
                 int count = 0;
                 if (c != null) {
                     if (c.moveToFirst()) count = c.getInt(0);
@@ -882,9 +980,10 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public boolean sqliteDeleteRecord(final String table, final String id) {
             try {
-                if (sqliteHelper == null || table == null || id == null) return false;
+                String safeTable = sanitizeSqliteTable(table);
+                if (sqliteHelper == null || safeTable == null || id == null) return false;
                 SQLiteDatabase db = sqliteHelper.getWritableDatabase();
-                int rows = db.delete(table, "id = ?", new String[]{id});
+                int rows = db.delete(safeTable, "id = ?", new String[]{id});
                 return rows > 0;
             } catch (Exception e) {
                 return false;
@@ -894,9 +993,10 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public boolean sqliteClearTable(final String table) {
             try {
-                if (sqliteHelper == null || table == null) return false;
+                String safeTable = sanitizeSqliteTable(table);
+                if (sqliteHelper == null || safeTable == null) return false;
                 SQLiteDatabase db = sqliteHelper.getWritableDatabase();
-                db.delete(table, null, null);
+                db.delete(safeTable, null, null);
                 return true;
             } catch (Exception e) {
                 return false;
@@ -1075,7 +1175,7 @@ public class MainActivity extends Activity {
 
     public static class DualMarkSqliteHelper extends SQLiteOpenHelper {
         private static final String DB_NAME = "dualmark_enterprise.db";
-        private static final int DB_VERSION = 1;
+        private static final int DB_VERSION = 2;
 
         public DualMarkSqliteHelper(Context context) {
             super(context, DB_NAME, null, DB_VERSION);
@@ -1096,12 +1196,19 @@ public class MainActivity extends Activity {
                     "id TEXT PRIMARY KEY, " +
                     "rank INTEGER, " +
                     "json_data TEXT)");
+
+            db.execSQL("CREATE TABLE IF NOT EXISTS app_settings (" +
+                    "id TEXT PRIMARY KEY, " +
+                    "json_data TEXT)");
+
+            db.execSQL("CREATE TABLE IF NOT EXISTS system_settings (" +
+                    "id TEXT PRIMARY KEY, " +
+                    "json_data TEXT)");
         }
 
         @Override
         public void onUpgrade(SQLiteDatabase db, int oldVersion, int newVersion) {
-            db.execSQL("DROP TABLE IF EXISTS fsma_records");
-            db.execSQL("DROP TABLE IF EXISTS resolver_rules");
+            // Non-destructive upgrade: preserve existing FSMA 204 compliance records and rules
             onCreate(db);
         }
     }
@@ -1275,23 +1382,38 @@ public class MainActivity extends Activity {
         }
     }
 
-    @Override
-    public void onBackPressed() {
+    private void handleSmartBackNavigation() {
         if (filePathCallback != null) {
             filePathCallback.onReceiveValue(null);
             filePathCallback = null;
             return;
         }
-        if (webView != null && webView.canGoBack()) {
-            webView.goBack();
+        if (webView != null) {
+            webView.evaluateJavascript("(typeof window.handleAndroidBackPress === 'function') ? Boolean(window.handleAndroidBackPress()) : false", value -> {
+                if ("true".equalsIgnoreCase(value)) {
+                    return;
+                }
+                runOnUiThread(() -> {
+                    if (webView != null && webView.canGoBack()) {
+                        webView.goBack();
+                    } else if (!isFinishing() && !isDestroyed()) {
+                        new AlertDialog.Builder(MainActivity.this)
+                            .setTitle("DualMark Studio")
+                            .setMessage("Exit Packaging Pre-Flight & Field Auditor?")
+                            .setPositiveButton("Exit", (dialog, which) -> finishAffinity())
+                            .setNegativeButton("Stay", (dialog, which) -> dialog.dismiss())
+                            .show();
+                    }
+                });
+            });
         } else {
-            new AlertDialog.Builder(this)
-                .setTitle("DualMark Studio")
-                .setMessage("Exit Packaging Pre-Flight & Field Auditor?")
-                .setPositiveButton("Exit", (dialog, which) -> finishAffinity())
-                .setNegativeButton("Stay", (dialog, which) -> dialog.dismiss())
-                .show();
+            super.onBackPressed();
         }
+    }
+
+    @Override
+    public void onBackPressed() {
+        handleSmartBackNavigation();
     }
 
     @Override

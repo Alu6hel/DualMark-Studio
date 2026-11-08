@@ -42,10 +42,80 @@
 
     this.calibratedMmPerPx = 0.35;
     this.cameraIntrinsics = null;
+    this.lastFlattenedDataUrl = null;
+    this.isShowingFlattened = false;
     this.initIntrinsics();
+    this.initDewarpDragEvents();
   }
 
   ScannerDewarpStudio.prototype = {
+    initDewarpDragEvents: function() {
+      var self = this;
+      if (!this.dewarpCanvas || typeof this.dewarpCanvas.addEventListener !== 'function') return;
+
+      function getNormalizedPos(e) {
+        var rect = self.dewarpCanvas.getBoundingClientRect();
+        var clientX = (e.touches && e.touches[0]) ? e.touches[0].clientX : e.clientX;
+        var clientY = (e.touches && e.touches[0]) ? e.touches[0].clientY : e.clientY;
+        var scaleX = (rect.width > 0) ? (self.dewarpCanvas.width / rect.width) : 1;
+        var scaleY = (rect.height > 0) ? (self.dewarpCanvas.height / rect.height) : 1;
+        var px = (clientX - rect.left) * scaleX;
+        var py = (clientY - rect.top) * scaleY;
+        return {
+          px: px,
+          py: py,
+          nx: Math.max(0.02, Math.min(0.98, px / Math.max(1, self.dewarpCanvas.width))),
+          ny: Math.max(0.02, Math.min(0.98, py / Math.max(1, self.dewarpCanvas.height)))
+        };
+      }
+
+      function onDown(e) {
+        if (!self.sourceImage || self.isShowingFlattened) return;
+        var pos = getNormalizedPos(e);
+        var hitRadius = (e.touches && e.touches.length > 0) ? 32 : 22;
+        var bestIdx = -1;
+        var bestDist = Infinity;
+        for (var i = 0; i < 4; i++) {
+          var cp = self.getCornerPixel(i);
+          var d = Math.hypot(pos.px - cp.x, pos.py - cp.y);
+          if (d <= hitRadius && d < bestDist) {
+            bestDist = d;
+            bestIdx = i;
+          }
+        }
+        if (bestIdx !== -1) {
+          self.activeCornerIndex = bestIdx;
+          if (e.cancelable) e.preventDefault();
+        }
+      }
+
+      function onMove(e) {
+        if (self.activeCornerIndex < 0 || !self.sourceImage || self.isShowingFlattened) return;
+        if (e.cancelable) e.preventDefault();
+        var pos = getNormalizedPos(e);
+        self.corners[self.activeCornerIndex] = { x: pos.nx, y: pos.ny };
+        self.renderDewarpHandles();
+      }
+
+      function onUp() {
+        self.activeCornerIndex = -1;
+      }
+
+      this.dewarpCanvas.addEventListener('mousedown', onDown);
+      this.dewarpCanvas.addEventListener('touchstart', onDown, { passive: false });
+      if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+        window.addEventListener('mousemove', onMove);
+        window.addEventListener('touchmove', onMove, { passive: false });
+        window.addEventListener('mouseup', onUp);
+        window.addEventListener('touchend', onUp);
+      }
+    },
+
+    restoreOriginalDewarp: function() {
+      this.isShowingFlattened = false;
+      this.renderDewarpHandles();
+      return Boolean(this.sourceImage);
+    },
     initIntrinsics: function() {
       if (window.DualMarkBridge && typeof window.DualMarkBridge.getCameraIntrinsics === 'function') {
         try {
@@ -887,7 +957,21 @@
       }
 
       offCtx.putImageData(dstImgData, 0, 0);
-      return offCanvas.toDataURL('image/jpeg', 0.88);
+      var outDataUrl = offCanvas.toDataURL('image/jpeg', 0.88);
+      this.lastFlattenedDataUrl = outDataUrl;
+
+      // Render flattened binarized document directly onto dewarpCanvas for immediate inspection
+      if (this.dewarpCanvas && this.dewarpCtx) {
+        var containerW = this.dewarpCanvas.parentElement ? this.dewarpCanvas.parentElement.clientWidth : 500;
+        var dispW = Math.max(240, Math.min(containerW - 32, 640));
+        var dispH = Math.round(dispW * (targetHeight / targetWidth));
+        this.dewarpCanvas.width = dispW;
+        this.dewarpCanvas.height = dispH;
+        this.dewarpCtx.drawImage(offCanvas, 0, 0, dispW, dispH);
+        this.isShowingFlattened = true;
+      }
+
+      return outDataUrl;
     },
 
     // Cylindrical Ray-Marching & Unrolling Dewarp for Bottles, Cans, and Curved Pouches
@@ -941,11 +1025,72 @@
     }
   };
 
+  function unrollCylindricalCanvas(sourceElem, radiusMm) {
+    if (!sourceElem) return null;
+    var srcW = sourceElem.width || sourceElem.videoWidth || 640;
+    var srcH = sourceElem.height || sourceElem.videoHeight || 360;
+    if (srcW < 4 || srcH < 4) {
+      srcW = 640;
+      srcH = 320;
+    }
+    var rMm = Math.max(15, Math.min(150, Number(radiusMm) || 35));
+    // Map smaller radii (tighter bottles like 15-25mm) to stronger curvature compensation (0.68), larger cans/jars to gentler (0.25)
+    var curvatureDepth = Math.max(0.20, Math.min(0.75, 24.0 / rMm));
+
+    var tempCanvas = document.createElement('canvas');
+    tempCanvas.width = srcW;
+    tempCanvas.height = srcH;
+    var tempCtx = tempCanvas.getContext('2d');
+    tempCtx.fillStyle = '#FFFFFF';
+    tempCtx.fillRect(0, 0, srcW, srcH);
+    try {
+      tempCtx.drawImage(sourceElem, 0, 0, srcW, srcH);
+    } catch (e) {}
+
+    var outW = Math.round(srcW * (curvatureDepth / Math.sin(curvatureDepth)));
+    var outH = srcH;
+    var offCanvas = document.createElement('canvas');
+    offCanvas.width = outW;
+    offCanvas.height = outH;
+    var offCtx = offCanvas.getContext('2d');
+
+    var srcData = tempCtx.getImageData(0, 0, srcW, srcH);
+    var dstData = offCtx.createImageData(outW, outH);
+    var srcPixels = srcData.data;
+    var dstPixels = dstData.data;
+
+    var halfOutW = outW / 2;
+    var halfSrcW = srcW / 2;
+    var sinMax = Math.sin(curvatureDepth);
+
+    for (var y = 0; y < outH; y++) {
+      for (var x = 0; x < outW; x++) {
+        var normX = (x - halfOutW) / halfOutW;
+        var theta = normX * curvatureDepth;
+        var originalNormX = Math.sin(theta) / sinMax;
+        var srcX = Math.min(srcW - 1, Math.max(0, Math.round(halfSrcW + (originalNormX * halfSrcW))));
+        // Cosine illumination compensation to brighten darkened cylinder edges
+        var cosBoost = Math.min(1.35, 1.0 / Math.max(0.65, Math.cos(theta)));
+
+        var dstIdx = (y * outW + x) * 4;
+        var srcIdx = (y * srcW + srcX) * 4;
+        dstPixels[dstIdx] = Math.min(255, Math.round(srcPixels[srcIdx] * cosBoost));
+        dstPixels[dstIdx + 1] = Math.min(255, Math.round(srcPixels[srcIdx + 1] * cosBoost));
+        dstPixels[dstIdx + 2] = Math.min(255, Math.round(srcPixels[srcIdx + 2] * cosBoost));
+        dstPixels[dstIdx + 3] = srcPixels[srcIdx + 3];
+      }
+    }
+
+    offCtx.putImageData(dstData, 0, 0);
+    return offCanvas;
+  }
+
   if (typeof module !== 'undefined' && module.exports) {
     module.exports = {
       ScannerDewarpStudio: ScannerDewarpStudio,
       detectCalibratedPackagingBarcode: ScannerDewarpStudio.prototype.detectCalibratedPackagingBarcode,
-      detectBarcodes: ScannerDewarpStudio.prototype.detectBarcodes
+      detectBarcodes: ScannerDewarpStudio.prototype.detectBarcodes,
+      unrollCylindricalSurface: unrollCylindricalCanvas
     };
   }
 
@@ -953,6 +1098,9 @@
   root.DualMarkScanner = {
     ScannerDewarpStudio: ScannerDewarpStudio,
     detectCalibratedPackagingBarcode: ScannerDewarpStudio.prototype.detectCalibratedPackagingBarcode
+  };
+  root.DualMarkDewarp = {
+    unrollCylindricalSurface: unrollCylindricalCanvas
   };
 
 })(typeof window !== 'undefined' ? window : (typeof global !== 'undefined' ? global : this));

@@ -89,6 +89,13 @@ const DualMarkLicensing = (() => {
         const stored = storage.getItem('dualmark_license_tier');
         if (stored && TIERS[stored]) return stored;
       }
+      if (typeof window !== 'undefined' && window.DualMarkBridge && typeof window.DualMarkBridge.getLicenseTier === 'function') {
+        const nativeTier = window.DualMarkBridge.getLicenseTier();
+        if (nativeTier && TIERS[nativeTier]) {
+          if (storage) storage.setItem('dualmark_license_tier', nativeTier);
+          return nativeTier;
+        }
+      }
     } catch (e) {}
     return 'free';
   }
@@ -99,6 +106,9 @@ const DualMarkLicensing = (() => {
       const storage = getStorage();
       if (storage) {
         storage.setItem('dualmark_license_tier', tierId);
+      }
+      if (typeof window !== 'undefined' && window.DualMarkBridge && typeof window.DualMarkBridge.setLicenseTier === 'function') {
+        window.DualMarkBridge.setLicenseTier(tierId);
       }
     } catch (e) {}
     updateUiBadges();
@@ -349,7 +359,19 @@ const DualMarkLicensing = (() => {
 
         </div>
 
-        <div style="border-top: 1px solid var(--border-color); padding-top: 12px; display: flex; justify-content: space-between; align-items: center; font-size: 11px; color: var(--text-secondary);">
+        <div style="background: rgba(15, 23, 42, 0.55); border: 1px solid var(--border-color); border-radius: 10px; padding: 12px; margin-bottom: 14px;">
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:8px; flex-wrap:wrap;">
+            <span style="font-size:12px; font-weight:700; color:var(--text-primary);">🔑 ${_t('licensing.token_heading', 'Air-Gapped Offline License Token (DMLIC-1)')}</span>
+            <button class="btn btn-secondary btn-sm" id="btn-generate-demo-token" type="button" style="font-size:11px; padding:4px 10px;">🧪 ${_t('licensing.btn_demo_token', 'Generate Evaluation Key')}</button>
+          </div>
+          <div style="display:flex; gap:8px; flex-wrap:wrap;">
+            <input type="text" id="input-license-token" class="form-control" placeholder="DMLIC-1.eyJ0aWVyIjoiZW50ZXJwcmlzZSIs..." style="flex:1; min-width:180px; font-family:monospace; font-size:11px;">
+            <button class="btn btn-primary btn-sm" id="btn-activate-token" type="button">${_t('licensing.btn_activate_token', 'Activate Key')}</button>
+          </div>
+          <div id="license-token-status" style="font-size:11px; color:var(--text-secondary); margin-top:6px; display:none;"></div>
+        </div>
+
+        <div style="border-top: 1px solid var(--border-color); padding-top: 12px; display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 11px; color: var(--text-secondary);">
           <span>${_t('licensing.footer_note', '100% Offline-Friendly • Google Play In-App Billing Compatible')}</span>
           <button class="btn btn-secondary btn-sm" id="btn-restore-purchases">${_t('licensing.btn_restore', 'Restore Purchases')}</button>
         </div>
@@ -372,6 +394,7 @@ const DualMarkLicensing = (() => {
     document.getElementById('btn-select-pro')?.addEventListener('click', () => {
       // In native Android wrapper, invoke billing bridge if available
       if (window.DualMarkBridge && typeof window.DualMarkBridge.launchBillingFlow === 'function') {
+        modal.style.display = 'none';
         window.DualMarkBridge.launchBillingFlow('dualmark_pro_monthly');
       } else {
         setCurrentTier('pro');
@@ -382,11 +405,46 @@ const DualMarkLicensing = (() => {
 
     document.getElementById('btn-select-enterprise')?.addEventListener('click', () => {
       if (window.DualMarkBridge && typeof window.DualMarkBridge.launchBillingFlow === 'function') {
+        modal.style.display = 'none';
         window.DualMarkBridge.launchBillingFlow('dualmark_enterprise_perpetual');
       } else {
         setCurrentTier('enterprise');
         modal.style.display = 'none';
         if (window.DualMarkApp) window.DualMarkApp.showToast('✓ Enterprise Perpetual License Activated');
+      }
+    });
+
+    document.getElementById('btn-generate-demo-token')?.addEventListener('click', async () => {
+      const tokenInput = document.getElementById('input-license-token');
+      const statusEl = document.getElementById('license-token-status');
+      const token = await generateLicenseToken({
+        tier: 'enterprise',
+        org: 'Air-Gapped Plant Workstation',
+        seats: 25,
+        exp: Date.now() + (365 * 24 * 60 * 60 * 1000)
+      });
+      if (tokenInput) tokenInput.value = token;
+      if (statusEl) {
+        statusEl.style.display = 'block';
+        statusEl.style.color = '#00F0FF';
+        statusEl.textContent = '✓ Generated signed DMLIC-1 Enterprise evaluation key. Tap Activate Key to apply.';
+      }
+    });
+
+    document.getElementById('btn-activate-token')?.addEventListener('click', async () => {
+      const tokenInput = document.getElementById('input-license-token');
+      const statusEl = document.getElementById('license-token-status');
+      const rawToken = tokenInput ? tokenInput.value.trim() : '';
+      const result = await activateWithLicenseToken(rawToken);
+      if (result && result.valid) {
+        modal.style.display = 'none';
+        if (window.DualMarkApp) {
+          window.DualMarkApp.showToast('✓ Cryptographic License Activated: ' + (result.tier || 'enterprise').toUpperCase());
+        }
+      } else if (statusEl) {
+        statusEl.style.display = 'block';
+        statusEl.style.color = '#EF4444';
+        statusEl.textContent = '✗ ' + (result && result.reason ? result.reason : 'Invalid DMLIC-1 token');
       }
     });
 

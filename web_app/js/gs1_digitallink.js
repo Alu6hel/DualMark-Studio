@@ -29,6 +29,24 @@
     return clean;
   }
 
+  function formatGs1Decimal6(rawVal) {
+    if (rawVal === undefined || rawVal === null || rawVal === '') return '';
+    var s = String(rawVal).trim();
+    if (!s) return '';
+    if (typeof rawVal === 'number' || s.indexOf('.') !== -1) {
+      var num = parseFloat(s);
+      if (isNaN(num) || num < 0) return '';
+      return String(Math.round(num * 100)).padStart(6, '0').slice(-6);
+    }
+    var digits = s.replace(/\D/g, '');
+    if (!digits) return '';
+    // Support both raw 6-digit GS1 strings (e.g. '001500', '001999') and short integer values (e.g. '15' -> '001500')
+    if (digits.length >= 6 || digits.charAt(0) === '0') {
+      return digits.padStart(6, '0').slice(0, 6);
+    }
+    return String(Math.round(parseFloat(digits) * 100)).padStart(6, '0').slice(-6);
+  }
+
   function buildDigitalLinkUri(options) {
     options = options || {};
     var domain = (options.domain || 'https://id.dualmark.studio').replace(/\/+$/, '');
@@ -55,28 +73,31 @@
     }
 
     var expiration = options.expiration ? encodeURIComponent(options.expiration.replace(/\D/g, '').slice(0, 6)) : '';
+    var weightRaw = (options.weightKg !== undefined && options.weightKg !== '') ? options.weightKg : options.weight;
+    var poRaw = options.poNumber || options.po;
+    var originRaw = options.countryOfOrigin || options.origin;
 
     var queryParams = [];
     if (expiration) queryParams.push('17=' + expiration);
     if (options.bestBefore) queryParams.push('15=' + encodeURIComponent(options.bestBefore.replace(/\D/g, '').slice(0, 6)));
-    if (options.weightKg) {
-      // AI 3102: Net weight in kg with 2 decimal places (e.g. 12.50 -> 001250)
-      var weightInt = Math.round(parseFloat(options.weightKg) * 100);
-      var weightStr = String(weightInt).padStart(6, '0');
-      queryParams.push('3102=' + weightStr);
+    if (weightRaw !== undefined && weightRaw !== null && String(weightRaw).trim() !== '') {
+      var weightStr = formatGs1Decimal6(weightRaw);
+      if (weightStr && weightStr !== '000000') {
+        queryParams.push('3102=' + weightStr);
+      }
     }
-    if (options.price) {
-      // AI 3922: Amount payable with 2 decimals (e.g. 19.99 -> 001999)
-      var priceInt = Math.round(parseFloat(options.price) * 100);
-      var priceStr = String(priceInt).padStart(6, '0');
-      queryParams.push('3922=' + priceStr);
+    if (options.price !== undefined && options.price !== null && String(options.price).trim() !== '') {
+      var priceStr = formatGs1Decimal6(options.price);
+      if (priceStr && priceStr !== '000000') {
+        queryParams.push('3922=' + priceStr);
+      }
     }
-    if (options.poNumber) {
-      queryParams.push('400=' + encodeURIComponent(options.poNumber.trim()));
+    if (poRaw && String(poRaw).trim()) {
+      queryParams.push('400=' + encodeURIComponent(String(poRaw).trim()));
     }
-    if (options.countryOfOrigin) {
+    if (originRaw && String(originRaw).replace(/\D/g, '')) {
       // AI 422: ISO numeric 3-digit country
-      var coo = options.countryOfOrigin.replace(/\D/g, '').padStart(3, '0').slice(0, 3);
+      var coo = String(originRaw).replace(/\D/g, '').padStart(3, '0').slice(0, 3);
       queryParams.push('422=' + coo);
     }
     if (options.expDateTime) {
@@ -112,9 +133,19 @@
       if (options.serial) parts.push('(21) ' + options.serial.trim());
     }
     if (options.expiration) parts.push('(17) ' + options.expiration.replace(/\D/g, '').slice(0, 6));
-    if (options.weightKg) parts.push('(3102) ' + options.weightKg + ' kg');
-    if (options.poNumber) parts.push('(400) ' + options.poNumber.trim());
-    if (options.countryOfOrigin) parts.push('(422) ' + options.countryOfOrigin);
+    var weightRaw = (options.weightKg !== undefined && options.weightKg !== '') ? options.weightKg : options.weight;
+    var poRaw = options.poNumber || options.po;
+    var originRaw = options.countryOfOrigin || options.origin;
+    if (weightRaw) {
+      var w6 = formatGs1Decimal6(weightRaw);
+      if (w6 && w6 !== '000000') parts.push('(3102) ' + w6);
+    }
+    if (options.price) {
+      var p6 = formatGs1Decimal6(options.price);
+      if (p6 && p6 !== '000000') parts.push('(3922) ' + p6);
+    }
+    if (poRaw) parts.push('(400) ' + String(poRaw).trim());
+    if (originRaw) parts.push('(422) ' + String(originRaw).replace(/\D/g, '').padStart(3, '0').slice(0, 3));
     return parts.join(' ');
   }
 
@@ -293,6 +324,14 @@
 
   // PIM / DAM Syndication Formatter (Salsify, Syndigo, 1WorldSync)
   function exportPimFormat(productData, platform) {
+    productData = productData || {};
+    var rawWeight = productData.weightKg || productData.weight || '1.00';
+    var parsedWeightKg = rawWeight;
+    if (typeof rawWeight === 'string' && /^\d{6}$/.test(rawWeight.trim())) {
+      parsedWeightKg = (parseInt(rawWeight.trim(), 10) / 100).toFixed(2);
+    }
+    var resolvedCoo = productData.countryOfOrigin || productData.origin || '840';
+    var resolvedPo = productData.poNumber || productData.po || '';
     const data = {
       gtin: formatGtin14(productData.gtin || '00812345678901'),
       brand: productData.brand || 'DualMark Verified Brand',
@@ -301,8 +340,9 @@
       lotNumber: productData.lot || '',
       serialNumber: productData.serial || '',
       expirationDate: productData.expiration || '',
-      weightKg: productData.weightKg || '1.00',
-      countryOfOrigin: productData.countryOfOrigin || '840',
+      weightKg: parsedWeightKg,
+      poNumber: resolvedPo,
+      countryOfOrigin: resolvedCoo,
       packagingStatus: 'SUNRISE_2027_COMPLIANT',
       timestamp: new Date().toISOString()
     };

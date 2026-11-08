@@ -120,6 +120,24 @@
       document.getElementById('btn-tour-close').addEventListener('click', function() { self.finish(); });
       document.getElementById('btn-tour-next').addEventListener('click', function() { self.next(); });
       document.getElementById('btn-tour-prev').addEventListener('click', function() { self.prev(); });
+      el.addEventListener('click', function(e) {
+        if (e.target === el) self.finish();
+      });
+      this._keyHandler = function(e) {
+        if (!self.isActive) return;
+        if (e.key === 'Escape') self.finish();
+        else if (e.key === 'ArrowRight') self.next();
+        else if (e.key === 'ArrowLeft') self.prev();
+      };
+      window.addEventListener('keydown', this._keyHandler);
+    },
+
+    clearTargetHighlight: function() {
+      if (this._highlightedEl) {
+        this._highlightedEl.style.outline = this._prevOutline || '';
+        this._highlightedEl.style.outlineOffset = this._prevOutlineOffset || '';
+        this._highlightedEl = null;
+      }
     },
 
     showStep: function(index) {
@@ -127,10 +145,19 @@
       this.currentStep = index;
       var step = TOUR_STEPS[index];
 
-      // Switch to the target tab if needed
+      // Switch to the target tab using modern switchTab / bottom-nav
       if (step.tabKey) {
-        var tabBtn = document.querySelector('.nav-tab[data-tab="' + step.tabKey + '"]');
-        if (tabBtn) tabBtn.click();
+        if (typeof window.switchTab === 'function') {
+          window.switchTab(step.tabKey);
+        } else {
+          var tabBtn = document.querySelector('.bottom-nav-item[data-tab="' + step.tabKey + '"], .nav-tab[data-tab="' + step.tabKey + '"]');
+          if (tabBtn) tabBtn.click();
+        }
+        // If step 5 targets prepress-bwr-slider, ensure Prepress sub-pane is active
+        if (step.targetId === 'prepress-bwr-slider') {
+          var prepBtn = document.querySelector('[data-export-pane="pane-prepress"]');
+          if (prepBtn) prepBtn.click();
+        }
       }
 
       var counterText = _t('tour.step_counter', 'Step ' + (index + 1) + ' of ' + TOUR_STEPS.length, { current: index + 1, total: TOUR_STEPS.length });
@@ -161,9 +188,17 @@
       }
 
       // Highlight target element if present
+      this.clearTargetHighlight();
       var target = document.getElementById(step.targetId);
       if (target) {
-        target.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        this._highlightedEl = target;
+        this._prevOutline = target.style.outline;
+        this._prevOutlineOffset = target.style.outlineOffset;
+        target.style.outline = '2px solid var(--accent-cyan, #00F0FF)';
+        target.style.outlineOffset = '4px';
+        if (typeof target.scrollIntoView === 'function') {
+          target.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }
       }
 
       if (window.DualMarkAudio && typeof window.DualMarkAudio.click === 'function') {
@@ -187,6 +222,11 @@
 
     finish: function() {
       this.isActive = false;
+      this.clearTargetHighlight();
+      if (this._keyHandler) {
+        window.removeEventListener('keydown', this._keyHandler);
+        this._keyHandler = null;
+      }
       if (this.overlay) {
         this.overlay.remove();
         this.overlay = null;

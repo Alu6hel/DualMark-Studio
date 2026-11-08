@@ -7,7 +7,7 @@
   'use strict';
 
   var DB_NAME = 'dualmark_studio_db';
-  var DB_VERSION = 1;
+  var DB_VERSION = 2;
 
   function DualMarkStorage() {
     this.db = null;
@@ -42,9 +42,12 @@
               var ruleStore = db.createObjectStore('resolver_rules', { keyPath: 'id' });
               ruleStore.createIndex('gtin', 'gtin', { unique: false });
             }
-            // 3. System Settings & Keys
+            // 3. System Settings & App Settings Keys
             if (!db.objectStoreNames.contains('system_settings')) {
               db.createObjectStore('system_settings', { keyPath: 'key' });
+            }
+            if (!db.objectStoreNames.contains('app_settings')) {
+              db.createObjectStore('app_settings', { keyPath: 'key' });
             }
           };
 
@@ -185,10 +188,13 @@
 
     delete: function(storeName, key) {
       var self = this;
+      if (key === undefined || key === null || key === '') {
+        return Promise.resolve(false);
+      }
       if (this.hasNativeSqlite()) {
         try {
           var ok = window.DualMarkBridge.sqliteDeleteRecord(storeName, String(key));
-          if (ok) return Promise.resolve(true);
+          return Promise.resolve(Boolean(ok));
         } catch (err) {
           console.warn('[DualMarkDB] Native SQLite delete error', err);
         }
