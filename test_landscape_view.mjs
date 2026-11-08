@@ -1,6 +1,7 @@
 import fs from 'fs';
+import os from 'os';
 
-const ARTIFACT_DIR = '/home/davidalujones/.gemini/antigravity/brain/9a8f1a6c-5d9f-4eb1-9390-3620279d8138';
+const ARTIFACT_DIR = process.env.ARTIFACT_DIR || os.tmpdir();
 
 async function run() {
   const listRes = await fetch("http://127.0.0.1:9222/json");

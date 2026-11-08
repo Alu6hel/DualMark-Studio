@@ -1,11 +1,12 @@
 import fs from 'fs';
+import os from 'os';
 import { execSync } from 'child_process';
 
-const ARTIFACT_DIR = '/home/davidalujones/.gemini/antigravity/brain/9a8f1a6c-5d9f-4eb1-9390-3620279d8138';
+const ARTIFACT_DIR = process.env.ARTIFACT_DIR || os.tmpdir();
 
 function takeScreenshot(filename) {
   try {
-    execSync(`adb -s arc:5555 exec-out screencap -p > "${ARTIFACT_DIR}/${filename}"`);
+    execSync(`${process.env.ADB_BIN || (fs.existsSync('C:/Users/Alu/AppData/Local/Android/Sdk/platform-tools/adb.exe') ? '"C:/Users/Alu/AppData/Local/Android/Sdk/platform-tools/adb.exe"' : 'adb')} exec-out screencap -p > "${ARTIFACT_DIR}/${filename}"`);
     console.log(`📸 Screenshot saved: ${filename}`);
   } catch (err) {
     console.error(`Failed to take screenshot ${filename}:`, err);

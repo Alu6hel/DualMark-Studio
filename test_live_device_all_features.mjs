@@ -1,7 +1,8 @@
 import fs from 'fs';
+import os from 'os';
 import { execSync } from 'child_process';
 
-const ARTIFACT_DIR = '/home/davidalujones/.gemini/antigravity/brain/703d9f5c-fd7c-4033-b0fa-dc6cc892b4da';
+const ARTIFACT_DIR = process.env.ARTIFACT_DIR || os.tmpdir();
 
 async function main() {
   console.log("===============================================================");
@@ -80,7 +81,7 @@ async function main() {
     } catch (e) {
       console.warn(`  Warning: Page.captureScreenshot failed (${e.message}), trying adb screencap...`);
       try {
-        execSync(`adb -s emulator-5554 exec-out screencap -p > "${ARTIFACT_DIR}/${name}"`);
+        execSync(`${process.env.ADB_BIN || (fs.existsSync('C:/Users/Alu/AppData/Local/Android/Sdk/platform-tools/adb.exe') ? '"C:/Users/Alu/AppData/Local/Android/Sdk/platform-tools/adb.exe"' : 'adb')} exec-out screencap -p > "${ARTIFACT_DIR}/${name}"`);
         console.log(`  📸 Fallback ADB screenshot captured: ${name}`);
       } catch (err2) {
         console.error(`  Failed screenshot ${name}:`, err2.message);

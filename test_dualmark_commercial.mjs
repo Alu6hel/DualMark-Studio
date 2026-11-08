@@ -1,11 +1,12 @@
 import fs from 'fs';
+import os from 'os';
 import { execSync } from 'child_process';
 
-const ARTIFACT_DIR = '/home/davidalujones/.gemini/antigravity/brain/9a8f1a6c-5d9f-4eb1-9390-3620279d8138';
+const ARTIFACT_DIR = process.env.ARTIFACT_DIR || os.tmpdir();
 
 function takeScreenshot(filename) {
   try {
-    execSync(`adb -s arc:5555 exec-out screencap -p > "${ARTIFACT_DIR}/${filename}"`);
+    execSync(`${process.env.ADB_BIN || (fs.existsSync('C:/Users/Alu/AppData/Local/Android/Sdk/platform-tools/adb.exe') ? '"C:/Users/Alu/AppData/Local/Android/Sdk/platform-tools/adb.exe"' : 'adb')} exec-out screencap -p > "${ARTIFACT_DIR}/${filename}"`);
     console.log(`📸 Screenshot saved via ADB: ${filename}`);
   } catch (err) {
     console.error(`Failed to take screenshot ${filename}:`, err);
@@ -229,7 +230,7 @@ async function main() {
   console.log("\n[Test 10] Testing Enterprise Rugged Scanner Intent Broadcast via ADB...");
   await evalJs("document.querySelector('[data-tab=\"tab-synth\"]').click()");
   await new Promise(r => setTimeout(r, 400));
-  execSync('adb -s arc:5555 shell am broadcast -a com.symbol.datawedge.api.ACTION --es com.symbol.datawedge.data_string "0012345678905" --es com.symbol.datawedge.label_type "UPCA"');
+  execSync(`${process.env.ADB_BIN || (fs.existsSync('C:/Users/Alu/AppData/Local/Android/Sdk/platform-tools/adb.exe') ? '"C:/Users/Alu/AppData/Local/Android/Sdk/platform-tools/adb.exe"' : 'adb')} shell am broadcast -a com.symbol.datawedge.api.ACTION --es com.symbol.datawedge.data_string "0012345678905" --es com.symbol.datawedge.label_type "UPCA"`);
   await new Promise(r => setTimeout(r, 800));
   const synthVal = await evalJs("document.getElementById('synth-1d-input').value");
   console.log("✓ 1D Synth Input after Zebra Broadcast:", synthVal);

@@ -275,7 +275,7 @@ const DualMarkLicensing = (() => {
         </div>
 
         ${triggeredFeature ? `
-          <div style="background: rgba(2, 132, 199, 0.1); border: 1px solid var(--accent-cyan); border-radius: 8px; padding: 10px 14px; margin-bottom: 16px; font-size: 12px; display: flex; align-items: center; gap: 8px;">
+          <div style="background: rgba(2, 132, 199, 0.1); border: 1px solid var(--cyan); border-radius: 8px; padding: 10px 14px; margin-bottom: 16px; font-size: 12px; display: flex; align-items: center; gap: 8px;">
             <span>⚡</span>
             <span>The feature <strong>${triggeredFeature.replace(/_/g, ' ').toUpperCase()}</strong> requires a <strong>${(FEATURE_TIER_REQUIREMENTS[triggeredFeature] || 'pro').toUpperCase()}</strong> commercial license.</span>
           </div>
@@ -284,7 +284,7 @@ const DualMarkLicensing = (() => {
         <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 14px; margin-bottom: 18px;">
           
           <!-- Free Tier -->
-          <div style="background: var(--bg-secondary); border: 1px solid ${currentTier === 'free' ? 'var(--accent-cyan)' : 'var(--border-color)'}; border-radius: 10px; padding: 16px; display: flex; flex-direction: column;">
+          <div style="background: var(--bg-secondary); border: 1px solid ${currentTier === 'free' ? 'var(--cyan)' : 'var(--border-color)'}; border-radius: 10px; padding: 16px; display: flex; flex-direction: column;">
             <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
               <h4 style="margin: 0; font-size: 15px;">${_t('licensing.tier_free_title', 'Free Evaluator')}</h4>
               <span class="badge badge-secondary">${_t('badge.free', 'FREE')}</span>
@@ -304,13 +304,13 @@ const DualMarkLicensing = (() => {
           </div>
 
           <!-- Pro Tier -->
-          <div style="background: var(--bg-secondary); border: 2px solid ${currentTier === 'pro' ? 'var(--accent-emerald)' : 'var(--accent-cyan)'}; border-radius: 10px; padding: 16px; display: flex; flex-direction: column; position: relative;">
-            <div style="position: absolute; top: -10px; right: 12px; background: var(--accent-cyan); color: #000; font-size: 9px; font-weight: 800; padding: 2px 8px; border-radius: 10px;">${_t('licensing.tier_pro_popular', 'POPULAR')}</div>
+          <div style="background: var(--bg-secondary); border: 2px solid ${currentTier === 'pro' ? 'var(--emerald)' : 'var(--cyan)'}; border-radius: 10px; padding: 16px; display: flex; flex-direction: column; position: relative;">
+            <div style="position: absolute; top: -10px; right: 12px; background: var(--cyan); color: #000; font-size: 9px; font-weight: 800; padding: 2px 8px; border-radius: 10px;">${_t('licensing.tier_pro_popular', 'POPULAR')}</div>
             <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
-              <h4 style="margin: 0; font-size: 15px; color: var(--accent-cyan);">${_t('licensing.tier_pro_title', 'Commercial Pro')}</h4>
+              <h4 style="margin: 0; font-size: 15px; color: var(--cyan);">${_t('licensing.tier_pro_title', 'Commercial Pro')}</h4>
               <span class="badge badge-cyan">${_t('badge.pro', 'PRO')}</span>
             </div>
-            <div style="font-size: 20px; font-weight: 800; color: var(--accent-cyan); margin-bottom: 4px;">$29.99 <span style="font-size: 12px; font-weight: 400; color: var(--text-secondary);">/ mo</span></div>
+            <div style="font-size: 20px; font-weight: 800; color: var(--cyan); margin-bottom: 4px;">$29.99 <span style="font-size: 12px; font-weight: 400; color: var(--text-secondary);">${_t('licensing.per_month', '/ mo')}</span></div>
             <div style="font-size: 11px; color: var(--text-secondary); margin-bottom: 14px;">${_t('licensing.tier_pro_desc', 'Packaging & FDA FSMA Production')}</div>
             <ul style="font-size: 11px; color: var(--text-secondary); padding-left: 18px; margin: 0 0 16px; flex-grow: 1; line-height: 1.6;">
               <li>${_t('licensing.tier_pro_feat1', 'Everything in Free Tier')}</li>
@@ -327,12 +327,12 @@ const DualMarkLicensing = (() => {
           </div>
 
           <!-- Enterprise Tier -->
-          <div style="background: var(--bg-secondary); border: 2px solid ${currentTier === 'enterprise' ? 'var(--accent-emerald)' : 'var(--border-color)'}; border-radius: 10px; padding: 16px; display: flex; flex-direction: column;">
+          <div style="background: var(--bg-secondary); border: 2px solid ${currentTier === 'enterprise' ? 'var(--emerald)' : 'var(--border-color)'}; border-radius: 10px; padding: 16px; display: flex; flex-direction: column;">
             <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
               <h4 style="margin: 0; font-size: 15px; color: #a855f7;">${_t('licensing.tier_ent_title', 'Enterprise Perpetual')}</h4>
               <span class="badge badge-purple">${_t('badge.enterprise', 'ENTERPRISE')}</span>
             </div>
-            <div style="font-size: 20px; font-weight: 800; color: #a855f7; margin-bottom: 4px;">$899 <span style="font-size: 12px; font-weight: 400; color: var(--text-secondary);">/ seat</span></div>
+            <div style="font-size: 20px; font-weight: 800; color: #a855f7; margin-bottom: 4px;">$899 <span style="font-size: 12px; font-weight: 400; color: var(--text-secondary);">${_t('licensing.per_seat', '/ seat')}</span></div>
             <div style="font-size: 11px; color: var(--text-secondary); margin-bottom: 14px;">${_t('licensing.tier_ent_desc', 'Prepress CMYK & Rugged Scanners')}</div>
             <ul style="font-size: 11px; color: var(--text-secondary); padding-left: 18px; margin: 0 0 16px; flex-grow: 1; line-height: 1.6;">
               <li>${_t('licensing.tier_ent_feat1', 'Everything in Commercial Pro Tier')}</li>

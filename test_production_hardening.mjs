@@ -1,7 +1,8 @@
 import fs from 'fs';
+import os from 'os';
 import { execSync } from 'child_process';
 
-const ARTIFACT_DIR = '/home/davidalujones/.gemini/antigravity/brain/9a8f1a6c-5d9f-4eb1-9390-3620279d8138';
+const ARTIFACT_DIR = process.env.ARTIFACT_DIR || os.tmpdir();
 
 async function main() {
   console.log("======================================================================");

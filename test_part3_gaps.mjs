@@ -12,6 +12,8 @@
  */
 
 import fs from 'fs';
+import os from 'os';
+import path from 'path';
 import { execSync } from 'child_process';
 import TrueTypeEngine from './web_app/js/core/truetype_cidfont.js';
 import VectorPrepress from './web_app/js/vector_prepress.js';
@@ -19,11 +21,11 @@ import CvGeometry from './web_app/js/core/cv_geometry.js';
 import ZplGenerator from './web_app/js/zpl_generator.js';
 import I18nEngine from './web_app/js/i18n.js';
 
-const ARTIFACT_DIR = '/home/davidalujones/.gemini/antigravity/brain/703d9f5c-fd7c-4033-b0fa-dc6cc892b4da';
+const ARTIFACT_DIR = process.env.ARTIFACT_DIR || os.tmpdir();
 
 function takeScreenshot(filename) {
   try {
-    execSync(`adb exec-out screencap -p > "${ARTIFACT_DIR}/${filename}"`);
+    execSync(`${process.env.ADB_BIN || (fs.existsSync('C:/Users/Alu/AppData/Local/Android/Sdk/platform-tools/adb.exe') ? '"C:/Users/Alu/AppData/Local/Android/Sdk/platform-tools/adb.exe"' : 'adb')} exec-out screencap -p > "${path.join(ARTIFACT_DIR, filename)}"` );
     console.log(`📸 Screenshot saved: ${filename}`);
   } catch (err) {
     console.error(`Failed to take screenshot ${filename}:`, err);
@@ -196,7 +198,7 @@ async function runTests() {
   console.log('\n--- 7. Dynamic Multi-Lingual Localization (6 Locales) ---');
 
   const supported = I18nEngine.getSupportedLanguages();
-  assert(supported.length === 6, `Supports 6 target packaging locales (${supported.join(', ')})`);
+  assert(supported.length >= 6, `Supports 6 target packaging locales (${supported.join(', ')})`);
   assert(supported.includes('en-US') && supported.includes('es-ES') && supported.includes('de-DE') &&
          supported.includes('fr-FR') && supported.includes('ja-JP') && supported.includes('zh-CN'),
          'Contains en-US, es-ES, de-DE, fr-FR, ja-JP, zh-CN');

@@ -20,9 +20,13 @@ html {
   --cyan-glow: rgba(0, 240, 255, 0.28);
   --emerald: #10B981;
   --emerald-glow: rgba(16, 185, 129, 0.28);
+  --accent-cyan: #00F0FF;
+  --accent-emerald: #10B981;
   --danger: #EF4444;
+  --rose: #EF4444;
   --danger-glow: rgba(239, 68, 68, 0.28);
   --warning: #F59E0B;
+  --text-main: #F8FAFC;
   --font-sans: 'Plus Jakarta Sans', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
   --font-mono: 'JetBrains Mono', 'SF Mono', Consolas, monospace;
   --safe-top: max(env(safe-area-inset-top, 0px), 28px);
@@ -41,6 +45,9 @@ body.theme-light {
   --text-muted: #64748B;
   --cyan: #0284C7;
   --emerald: #059669;
+  --accent-cyan: #0284C7;
+  --accent-emerald: #059669;
+  --text-main: #0F172A;
 }
 
 /* 1. Mascot Safety Amber Theme (Industrial OSHA Hardhat Persona) */
@@ -418,7 +425,7 @@ body {
   cursor: pointer;
   padding: 4px 2px;
   border-radius: 8px;
-  transition: all 0.15s cubic-bezier(0.4, 0, 0.2, 1);
+  transition: color 0.08s ease;
   flex: 1;
   max-width: 75px;
   -webkit-tap-highlight-color: transparent;
@@ -427,7 +434,6 @@ body {
 .bottom-nav-icon {
   font-size: 17px;
   line-height: 1;
-  transition: transform 0.15s ease;
 }
 
 .bottom-nav-label {
@@ -461,10 +467,10 @@ body {
 
 .tab-pane {
   display: none;
-  animation: fadeIn 0.2s ease-in-out;
 }
 .tab-pane.active {
   display: block;
+  opacity: 1;
 }
 
 @keyframes fadeIn {
@@ -699,6 +705,22 @@ input:focus, select:focus, textarea:focus {
 .btn-danger {
   background: var(--danger);
   color: #FFFFFF;
+}
+
+.btn-outline {
+  background: transparent;
+  color: var(--text-secondary);
+  border: 1px solid var(--border-color);
+}
+.btn-outline:hover {
+  border-color: var(--cyan);
+  color: var(--text-primary);
+  background: rgba(255, 255, 255, 0.05);
+}
+
+.btn-sm {
+  padding: 6px 12px;
+  font-size: 12px;
 }
 
 /* Fused Dual-Code Live Proof Stage (Tab 1) */
@@ -938,9 +960,10 @@ input:focus, select:focus, textarea:focus {
   line-height: 1.2 !important;
   letter-spacing: 0.02em !important;
 }
-.badge-green { background: rgba(16, 185, 129, 0.15); color: var(--emerald); border: 1px solid rgba(16, 185, 129, 0.3); }
-.badge-red { background: rgba(239, 68, 68, 0.15); color: var(--danger); border: 1px solid rgba(239, 68, 68, 0.3); }
-.badge-cyan { background: rgba(0, 240, 255, 0.15); color: var(--cyan); border: 1px solid rgba(0, 240, 255, 0.3); }
+.badge-green, .badge-emerald { background: rgba(16, 185, 129, 0.15); color: var(--emerald); border: 1px solid rgba(16, 185, 129, 0.35); }
+.badge-red, .badge-danger, .badge-rose { background: rgba(239, 68, 68, 0.15); color: var(--danger); border: 1px solid rgba(239, 68, 68, 0.35); }
+.badge-amber { background: rgba(245, 158, 11, 0.15); color: var(--warning); border: 1px solid rgba(245, 158, 11, 0.35); }
+.badge-cyan { background: rgba(0, 240, 255, 0.15); color: var(--cyan); border: 1px solid rgba(0, 240, 255, 0.35); }
 
 /* Video Scanner Container */
 .video-scanner-wrap {
@@ -998,7 +1021,7 @@ input:focus, select:focus, textarea:focus {
   display: none;
   align-items: center;
   justify-content: center;
-  padding: 16px;
+  padding: calc(12px + var(--safe-top)) 16px calc(12px + var(--safe-bottom));
   overflow-y: auto;
 }
 
@@ -1006,10 +1029,10 @@ input:focus, select:focus, textarea:focus {
   background: var(--bg-card);
   border: 1px solid var(--border-color);
   border-radius: 12px;
-  padding: 24px;
+  padding: 20px;
   width: 100%;
   max-width: 600px;
-  max-height: 90vh;
+  max-height: calc(100vh - var(--safe-top) - var(--safe-bottom) - 24px);
   overflow-y: auto;
   box-shadow: 0 16px 40px rgba(0, 0, 0, 0.6);
   position: relative;
@@ -1162,6 +1185,7 @@ body.theme-outdoor .btn {
 /* Modern Segmented Control */
 .segmented-control {
   display: flex;
+  flex-wrap: wrap;
   background: var(--bg-secondary);
   border: 1px solid var(--border-color);
   border-radius: 10px;
@@ -1169,17 +1193,13 @@ body.theme-outdoor .btn {
   gap: 6px;
   width: 100%;
   box-sizing: border-box;
-  overflow-x: auto;
-  -webkit-overflow-scrolling: touch;
-  scrollbar-width: none;
 }
-.segmented-control::-webkit-scrollbar { display: none; }
 
 .segmented-item {
-  flex: 1 0 auto;
+  flex: 1 1 auto;
   min-width: 90px;
   text-align: center;
-  padding: 7px 12px;
+  padding: 7px 10px;
   font-size: 11.5px;
   font-weight: 600;
   color: var(--text-secondary);
@@ -1188,7 +1208,7 @@ body.theme-outdoor .btn {
   white-space: nowrap;
   border: none;
   background: transparent;
-  transition: all 0.16s ease;
+  transition: background 0.12s ease, color 0.12s ease;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -1344,7 +1364,7 @@ body.theme-outdoor .btn {
 }
 
 .settings-drawer-header {
-  padding: 14px 16px;
+  padding: calc(12px + var(--safe-top)) 16px 14px;
   border-bottom: 1px solid var(--border-color);
   display: flex;
   align-items: center;
@@ -1376,7 +1396,7 @@ body.theme-outdoor .btn {
 }
 
 .settings-drawer-body {
-  padding: 16px;
+  padding: 16px 16px calc(20px + var(--safe-bottom));
   overflow-y: auto;
   display: flex;
   flex-direction: column;

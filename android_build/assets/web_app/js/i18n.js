@@ -475,7 +475,15 @@
     "zpl.head_open": "HEAD OPEN",
     "zpl.paused": "PAUSED",
     "zpl.ribbon_out": "RIBBON OUT",
-    "zpl.status_ready": "STATUS: READY"
+    "zpl.status_ready": "STATUS: READY",
+    "licensing.per_month": "/ mo",
+    "licensing.per_seat": "/ seat",
+    "btn.export_pdf": "Export PDF/X-4 Master",
+    "badge.compliant": "50mm Clearance Certified",
+    "status.printer_paper_out": "⚠ Zebra Printer: Paper Out",
+    "tab.dieline": "2. 50mm Die-Line Safety Zone",
+    "status.ble_connected": "Bluetooth LE Printer: Connected",
+    "badge.grade_a": "ISO/IEC Grade A (4.0/4.0)"
   },
   "hi-IN": {
     "app.title": "ड्यूल-मार्क स्टूडियो",
@@ -930,7 +938,15 @@
     "zpl.head_open": "हेड खुला है",
     "zpl.paused": "रोका गया",
     "zpl.ribbon_out": "रिबन समाप्त",
-    "zpl.status_ready": "स्थिति: तैयार"
+    "zpl.status_ready": "स्थिति: तैयार",
+    "licensing.per_month": "/ माह",
+    "licensing.per_seat": "/ सीट",
+    "btn.export_pdf": "PDF/X-4 मास्टर निर्यात करें",
+    "badge.compliant": "50मिमी क्लीयरेंस प्रमाणित",
+    "status.printer_paper_out": "⚠ ज़ेबरा प्रिंटर: कागज़ समाप्त",
+    "tab.dieline": "2. 50मिमी डाई-लाइन सुरक्षा क्षेत्र",
+    "status.ble_connected": "ब्लूटूथ LE प्रिंटर: कनेक्टेड",
+    "badge.grade_a": "ISO/IEC ग्रेड A (4.0/4.0)"
   },
   "es-ES": {
     "app.title": "DualMark Studio",
@@ -1385,7 +1401,15 @@
     "zpl.head_open": "CABEZAL ABIERTO",
     "zpl.paused": "PAUSADO",
     "zpl.ribbon_out": "SIN CINTA",
-    "zpl.status_ready": "ESTADO: LISTO"
+    "zpl.status_ready": "ESTADO: LISTO",
+    "licensing.per_month": "/ mes",
+    "licensing.per_seat": "/ puesto",
+    "btn.export_pdf": "Exportar Maestro PDF/X-4",
+    "badge.compliant": "Certificado de Claridad 50mm",
+    "status.printer_paper_out": "⚠ Impresora Zebra: Sin Papel",
+    "tab.dieline": "2. Zona de Seguridad Troquel 50mm",
+    "status.ble_connected": "Impresora Bluetooth LE: Conectada",
+    "badge.grade_a": "ISO/IEC Grado A (4.0/4.0)"
   },
   "de-DE": {
     "app.title": "DualMark Studio",
@@ -1840,7 +1864,15 @@
     "zpl.head_open": "DRUCKKOPF OFFEN",
     "zpl.paused": "PAUSIERT",
     "zpl.ribbon_out": "FARBBAND LEER",
-    "zpl.status_ready": "STATUS: BEREIT"
+    "zpl.status_ready": "STATUS: BEREIT",
+    "licensing.per_month": "/ Monat",
+    "licensing.per_seat": "/ Platz",
+    "btn.export_pdf": "PDF/X-4 Master Exportieren",
+    "badge.compliant": "50mm Sicherheitszone Zertifiziert",
+    "status.printer_paper_out": "⚠ Zebra-Drucker: Kein Papier",
+    "tab.dieline": "2. 50mm Stanzkontur-Sicherheitszone",
+    "status.ble_connected": "Bluetooth LE Drucker: Verbunden",
+    "badge.grade_a": "ISO/IEC Klasse A (4.0/4.0)"
   },
   "fr-FR": {
     "app.title": "DualMark Studio",
@@ -2295,7 +2327,15 @@
     "zpl.head_open": "TÊTE OUVERTE",
     "zpl.paused": "EN PAUSE",
     "zpl.ribbon_out": "FIN DE RUBAN",
-    "zpl.status_ready": "STATUT: PRÊT"
+    "zpl.status_ready": "STATUT: PRÊT",
+    "licensing.per_month": "/ mois",
+    "licensing.per_seat": "/ poste",
+    "btn.export_pdf": "Exporter Master PDF/X-4",
+    "badge.compliant": "Conformité 50mm Certifiée",
+    "status.printer_paper_out": "⚠ Imprimante Zebra: Fin de Papier",
+    "tab.dieline": "2. Zone de Sécurité Découpe 50mm",
+    "status.ble_connected": "Imprimante Bluetooth LE: Connectée",
+    "badge.grade_a": "ISO/IEC Grade A (4.0/4.0)"
   },
   "ja-JP": {
     "app.title": "デュアルマーク・スタジオ",
@@ -2750,7 +2790,15 @@
     "zpl.head_open": "ヘッド開放",
     "zpl.paused": "一時停止中",
     "zpl.ribbon_out": "リボン切れ",
-    "zpl.status_ready": "状態: 準備完了"
+    "zpl.status_ready": "状態: 準備完了",
+    "licensing.per_month": "/ 月",
+    "licensing.per_seat": "/ シート",
+    "btn.export_pdf": "PDF/X-4マスター出力",
+    "badge.compliant": "50mmクリアランス認証済",
+    "status.printer_paper_out": "⚠ Zebraプリンタ: 用紙切れ",
+    "tab.dieline": "2. 50mmダイライン安全領域",
+    "status.ble_connected": "Bluetooth LEプリンタ: 接続済",
+    "badge.grade_a": "ISO/IEC グレード A (4.0/4.0)"
   },
   "zh-CN": {
     "app.title": "双码制版工作室 (DualMark Studio)",
@@ -3205,7 +3253,15 @@
     "zpl.head_open": "打印头开启",
     "zpl.paused": "已暂停",
     "zpl.ribbon_out": "碳带用尽",
-    "zpl.status_ready": "状态: 就绪"
+    "zpl.status_ready": "状态: 就绪",
+    "licensing.per_month": "/ 月",
+    "licensing.per_seat": "/ 席位",
+    "btn.export_pdf": "导出PDF/X-4主文件",
+    "badge.compliant": "50mm净距认证合格",
+    "status.printer_paper_out": "⚠ 斑马打印机: 缺纸",
+    "tab.dieline": "2. 50mm刀模安全净区",
+    "status.ble_connected": "低功耗蓝牙打印机: 已连接",
+    "badge.grade_a": "ISO/IEC 等级 A (4.0/4.0)"
   }
 };
 

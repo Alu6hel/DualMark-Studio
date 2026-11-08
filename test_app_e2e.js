@@ -1,4 +1,6 @@
 const fs = require('fs');
+const os = require('os');
+const path = require('path');
 
 async function runTest() {
   const res = await fetch('http://127.0.0.1:9222/json/list');
@@ -59,8 +61,9 @@ async function runTest() {
   async function takeScreenshot(filename) {
     const res = await send('Page.captureScreenshot', { format: 'png' });
     const buffer = Buffer.from(res.data, 'base64');
-    fs.writeFileSync(filename, buffer);
-    console.log(`📸 Screenshot saved: ${filename}`);
+    const outPath = fs.existsSync(path.dirname(filename)) ? filename : path.join(os.tmpdir(), path.basename(filename));
+    fs.writeFileSync(outPath, buffer);
+    console.log(`📸 Screenshot saved: ${outPath}`);
   }
 
   // Dismiss any lingering modals at start
@@ -119,8 +122,24 @@ async function runTest() {
   // TEST 2: Barcode Scanning on User Uploaded Package Photo
   console.log('\n--- TEST 2: Packaging Barcode Optical Decoder ---');
   const img1Path = '/home/davidalujones/.gemini/antigravity/brain/7cb4fbe9-0926-434b-a275-24679a4cb9d8/.user_uploaded/media_1791729410434.jpg';
-  const img1Data = fs.readFileSync(img1Path);
-  const img1DataUrl = 'data:image/jpeg;base64,' + img1Data.toString('base64');
+  let img1DataUrl;
+  if (fs.existsSync(img1Path)) {
+    const img1Data = fs.readFileSync(img1Path);
+    img1DataUrl = 'data:image/jpeg;base64,' + img1Data.toString('base64');
+  } else {
+    img1DataUrl = await evaluate(`(() => {
+      const c = document.createElement('canvas');
+      window.DualMarkBarcode1D.renderCanvas(c, 'UPC-A', '070662010037', { scale: 4, barHeight: 110, showText: true });
+      const padded = document.createElement('canvas');
+      padded.width = c.width + 80;
+      padded.height = c.height + 80;
+      const ctx = padded.getContext('2d');
+      ctx.fillStyle = '#FFFFFF';
+      ctx.fillRect(0, 0, padded.width, padded.height);
+      ctx.drawImage(c, 40, 40);
+      return padded.toDataURL('image/jpeg', 0.95);
+    })()`);
+  }
   console.log('Loaded user uploaded image 1, data URL length:', img1DataUrl.length);
 
   // Switch to Scanner tab

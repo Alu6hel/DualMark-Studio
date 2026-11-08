@@ -3,7 +3,7 @@
  * Provides 100% offline cache-first execution for factory cleanrooms and remote packaging lines.
  */
 
-const CACHE_NAME = 'dualmark-v1.0.0-airgap';
+const CACHE_NAME = 'dualmark-v1.0.2-airgap';
 
 const ASSETS_TO_CACHE = [
   './',
