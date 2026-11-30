@@ -1878,16 +1878,44 @@ body.theme-outdoor .btn {
   color: var(--text-muted);
 }
 
-.mascot-preview-frame {
-  width: 48px;
-  height: 48px;
-  border-radius: 12px;
-  border: 1px solid var(--border-color);
-  background: var(--bg-secondary);
+.mascot-behavior-subrow {
   display: flex;
   align-items: center;
-  justify-content: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 8px 6px 10px;
+  border-radius: 10px;
+  background: var(--bg-secondary);
+  border: 1px solid var(--border-color);
+  margin-bottom: 6px;
+  overflow: hidden;
+}
+.mascot-behavior-label {
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--text-secondary);
+  white-space: nowrap;
   flex-shrink: 0;
+}
+.segmented-control.segmented-compact {
+  width: auto;
+  flex: 0 1 auto;
+  flex-wrap: nowrap;
+  margin: 0;
+  padding: 2px;
+  gap: 2px;
+  background: var(--bg-primary);
+}
+.segmented-control.segmented-compact .segmented-item {
+  min-width: 0;
+  flex: 0 1 auto;
+  padding: 4px 8px;
+  font-size: 10.5px;
+}
+.mascot-behavior-hint {
+  font-size: 11px;
+  color: var(--text-muted);
+  line-height: 1.35;
 }
 
 .settings-select {
@@ -2003,8 +2031,8 @@ body.theme-light .segmented-item.active {
   position: fixed;
   top: 0;
   left: 0;
-  width: 78px;
-  height: 78px;
+  width: 84px;
+  height: 84px;
   pointer-events: auto;
   cursor: grab;
   touch-action: none;

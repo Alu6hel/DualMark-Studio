@@ -888,26 +888,51 @@
       });
     }
 
-    // Autonomous Free-Roaming Chameleon Mascot & Header Persona Selector
-    var selectMascotStyle = document.getElementById('select-mascot-style');
-    var canvasMascotPreview = document.getElementById('canvas-mascot-preview');
+    // Autonomous Free-Roaming Chameleon Mascot ("Chroma") Behavior Controls
     var badgeMascotStatus = document.getElementById('badge-mascot-status');
     var mascotModeBtns = document.querySelectorAll('#mascot-mode-switch [data-mascot-mode]');
+    var mascotRoamAreaWrap = document.getElementById('mascot-roam-area-wrap');
+    var mascotRoamAreaBtns = document.querySelectorAll('#mascot-roam-area-switch [data-roam-area]');
+    var mascotBehaviorHint = document.getElementById('mascot-behavior-hint');
 
-    function syncMascotModeUi(mode) {
+    function syncMascotModeUi(mode, roamArea) {
       mascotModeBtns.forEach(function(b) {
         b.classList.toggle('active', b.getAttribute('data-mascot-mode') === mode);
       });
       if (badgeMascotStatus) {
-        badgeMascotStatus.textContent = mode === 'roaming' ? 'Roaming' : (mode === 'docked' ? 'Docked' : 'Hidden');
+        badgeMascotStatus.textContent = mode === 'roaming' ? 'Roaming' : (mode === 'docked' ? 'Header' : 'Off');
         badgeMascotStatus.className = 'badge ' + (mode === 'off' ? 'badge-secondary' : 'badge-emerald');
+      }
+      if (mascotRoamAreaWrap) {
+        mascotRoamAreaWrap.style.display = (mode === 'roaming') ? 'flex' : 'none';
+      }
+      if (roamArea) {
+        mascotRoamAreaBtns.forEach(function(b) {
+          b.classList.toggle('active', b.getAttribute('data-roam-area') === roamArea);
+        });
+      }
+      if (mascotBehaviorHint) {
+        if (mode === 'roaming') {
+          mascotBehaviorHint.textContent = (roamArea === 'edges')
+            ? 'Patrols screen rims & corners • Sleeps when idle • Tap for status'
+            : 'Crawls edges & page in 3D • Sleeps when idle • Tap or drag anywhere';
+        } else if (mode === 'docked') {
+          mascotBehaviorHint.textContent = 'Chroma rests cleanly in the top header • Tap for live status';
+        } else {
+          mascotBehaviorHint.textContent = 'Chroma is tucked away • Switch back anytime';
+        }
       }
     }
 
     if (window.DualMarkChameleon && typeof window.DualMarkChameleon.init === 'function') {
       window.DualMarkChameleon.init();
       window.DualMarkChameleon.setTheme(document.body.classList.contains('theme-secret-christmas') ? 'theme-secret-christmas' : (localStorage.getItem('dualmark_active_theme') || 'theme-light'));
-      syncMascotModeUi(window.DualMarkChameleon.getMode());
+      var initMode = window.DualMarkChameleon.getMode();
+      var initArea = (typeof window.DualMarkChameleon.getRoamArea === 'function') ? window.DualMarkChameleon.getRoamArea() : 'all';
+      syncMascotModeUi(initMode, initArea);
+      if (window.DualMarkRive && typeof window.DualMarkRive.setMascotStyle === 'function') {
+        window.DualMarkRive.setMascotStyle(initMode === 'off' ? 'mascot_off' : 'chameleon_chroma');
+      }
     }
 
     mascotModeBtns.forEach(function(btn) {
@@ -917,50 +942,32 @@
           window.DualMarkChameleon.setMode(mode);
         }
         if (window.DualMarkRive && typeof window.DualMarkRive.setMascotStyle === 'function') {
-          window.DualMarkRive.setMascotStyle(mode === 'off' ? 'mascot_off' : (selectMascotStyle ? selectMascotStyle.value : 'chameleon_chroma'));
+          window.DualMarkRive.setMascotStyle(mode === 'off' ? 'mascot_off' : 'chameleon_chroma');
         }
-        syncMascotModeUi(mode);
-        var modeLabels = { roaming: '🦎 Chroma Free-Roaming Enabled', docked: '📌 Companion Docked in Header', off: 'Companion Hidden' };
-        showToast(modeLabels[mode] || 'Mascot Updated');
+        var area = (window.DualMarkChameleon && typeof window.DualMarkChameleon.getRoamArea === 'function')
+          ? window.DualMarkChameleon.getRoamArea()
+          : 'all';
+        syncMascotModeUi(mode, area);
+        var modeLabels = { roaming: '🦎 Chroma Free-Roaming Enabled', docked: '📌 Chroma Docked in Header', off: 'Chroma Hidden' };
+        showToast(modeLabels[mode] || 'Chroma Updated');
         if (window.DualMarkAudio) window.DualMarkAudio.click();
       });
     });
 
-    if (window.DualMarkRive) {
-      if (selectMascotStyle) {
-        var currentMascotStyle = window.DualMarkRive.getMascotStyle() || 'chameleon_chroma';
-        selectMascotStyle.value = currentMascotStyle;
-
-        selectMascotStyle.addEventListener('change', function(e) {
-          var chosenStyle = e.target.value;
-          window.DualMarkRive.setMascotStyle(chosenStyle);
-          if (chosenStyle === 'mascot_off' && window.DualMarkChameleon) {
-            window.DualMarkChameleon.setMode('off');
-            syncMascotModeUi('off');
-          } else if (chosenStyle === 'chameleon_chroma' && window.DualMarkChameleon && window.DualMarkChameleon.getMode() === 'off') {
-            window.DualMarkChameleon.setMode('roaming');
-            syncMascotModeUi('roaming');
-          }
-          var styleNames = {
-            chameleon_chroma: '🦎 Chroma Chameleon',
-            marky_scanner: '🤖 Marky Bot',
-            cyber_reticle: '🎯 Optical Reticle HUD',
-            minimal_pulse: '💡 Cleanroom Status LED',
-            specialist_avatar: '👷 Packaging Specialist',
-            mascot_off: '🚫 Disabled'
-          };
-          showToast('Companion updated: ' + (styleNames[chosenStyle] || chosenStyle));
-          if (window.DualMarkAudio) window.DualMarkAudio.click();
-        });
-      }
-
-      if (canvasMascotPreview && typeof window.DualMarkRive.initMascotPreview === 'function') {
-        window.DualMarkRive.initMascotPreview('canvas-mascot-preview');
-        if (typeof window.DualMarkRive.resumePreview === 'function') {
-          window.DualMarkRive.resumePreview(false);
+    mascotRoamAreaBtns.forEach(function(btn) {
+      btn.addEventListener('click', function() {
+        var area = btn.getAttribute('data-roam-area');
+        if (window.DualMarkChameleon && typeof window.DualMarkChameleon.setRoamArea === 'function') {
+          window.DualMarkChameleon.setRoamArea(area);
         }
-      }
-    }
+        var curMode = (window.DualMarkChameleon && typeof window.DualMarkChameleon.getMode === 'function')
+          ? window.DualMarkChameleon.getMode()
+          : 'roaming';
+        syncMascotModeUi(curMode, area);
+        showToast(area === 'edges' ? '🔲 Chroma set to Screen Edges Only' : '🦎 Chroma roaming Screen Edges & Page');
+        if (window.DualMarkAudio) window.DualMarkAudio.click();
+      });
+    });
 
     // Export Confirmation & Storage Protection Modal Listeners
     var modalExportConfirm = document.getElementById('modal-export-confirm');
@@ -1039,7 +1046,7 @@
       });
     }
 
-    // Interactive Marky Mascot Companion
+    // Interactive Docked Chroma Mascot Companion
     var mascotWrap = document.getElementById('mascot-companion-wrap');
     if (mascotWrap) {
       mascotWrap.addEventListener('click', function() {
@@ -1047,7 +1054,10 @@
           window.DualMarkRive.triggerMascotCelebrate();
         }
         if (window.DualMarkAudio) window.DualMarkAudio.successChime();
-        showToast('🤖 Marky: All GS1 Sunrise 2027 systems calibrated & ready!');
+        var statusMsg = (window.DualMarkChameleon && typeof window.DualMarkChameleon.getContextualMessage === 'function')
+          ? window.DualMarkChameleon.getContextualMessage()
+          : '🦎 Chroma: All GS1 Sunrise 2027 systems calibrated & ready!';
+        showToast(statusMsg);
       });
     }
 

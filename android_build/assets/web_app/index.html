@@ -106,32 +106,25 @@
           </select>
         </div>
 
-        <!-- Chameleon Companion ("Chroma") -->
+        <!-- Chameleon Companion ("Chroma") — Behavior Controls -->
         <div class="settings-group">
           <div class="settings-group-head">
-            <label class="settings-group-title" data-i18n="settings.mascot_title">Chroma Mascot Companion</label>
+            <label class="settings-group-title" data-i18n="settings.mascot_title">Chroma Mascot &amp; Behavior</label>
             <span id="badge-mascot-status" class="badge badge-emerald" style="font-size: 9.5px;">Roaming</span>
           </div>
-          <div class="segmented-control" id="mascot-mode-switch" style="margin-bottom: 6px;">
+          <div class="segmented-control" id="mascot-mode-switch" style="margin-bottom: 8px;">
             <button type="button" class="segmented-item active" data-mascot-mode="roaming" id="btn-mascot-roaming">🦎 Free Roam</button>
             <button type="button" class="segmented-item" data-mascot-mode="docked" id="btn-mascot-docked">📌 Header</button>
             <button type="button" class="segmented-item" data-mascot-mode="off" id="btn-mascot-off">Off</button>
           </div>
-          <div style="display: flex; gap: 10px; align-items: center;">
-            <div class="mascot-preview-frame" title="Live Companion Preview">
-              <canvas id="canvas-mascot-preview" width="44" height="44" style="width: 44px; height: 44px;"></canvas>
-            </div>
-            <div style="flex: 1; min-width: 0;">
-              <select id="select-mascot-style" class="form-control settings-select" title="Select Header Mascot Persona" aria-label="Mascot Persona">
-                <option value="chameleon_chroma" selected>🦎 Chroma Chameleon (Cyber Barcode)</option>
-                <option value="marky_scanner" data-i18n="settings.mascot_opt_marky">🤖 Marky Bot (Cybernetic)</option>
-                <option value="cyber_reticle" data-i18n="settings.mascot_opt_reticle">🎯 Optical Reticle HUD</option>
-                <option value="minimal_pulse" data-i18n="settings.mascot_opt_pulse">💡 Cleanroom Status LED</option>
-                <option value="specialist_avatar" data-i18n="settings.mascot_opt_specialist">👷 Packaging Specialist</option>
-                <option value="mascot_off" data-i18n="settings.mascot_opt_off">🚫 Disabled</option>
-              </select>
+          <div id="mascot-roam-area-wrap" class="mascot-behavior-subrow">
+            <span class="mascot-behavior-label">Roaming Zone</span>
+            <div class="segmented-control segmented-compact" id="mascot-roam-area-switch">
+              <button type="button" class="segmented-item active" data-roam-area="all" id="btn-roam-all">Edges &amp; Page</button>
+              <button type="button" class="segmented-item" data-roam-area="edges" id="btn-roam-edges">Edges Only</button>
             </div>
           </div>
+          <div id="mascot-behavior-hint" class="mascot-behavior-hint">Tap Chroma for live status • Drag onto page or any screen rim</div>
         </div>
 
         <!-- Audio & Haptics Toggle -->

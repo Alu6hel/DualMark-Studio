@@ -43,8 +43,8 @@ assert(html.includes('id="tab1-clearance-pill"'), 'Tab 1 instant clearance badge
 assert(html.includes('id="btn-tab1-prepress-bundle"'), 'Tab 1 1-click Master Prepress Bundle button (#btn-tab1-prepress-bundle) present');
 assert(html.includes('id="btn-toggle-extended-ais"'), 'Tab 1 Extended AIs accordion toggle (#btn-toggle-extended-ais) present');
 assert(html.includes('id="body-extended-ais"'), 'Tab 1 Extended AIs collapsible body (#body-extended-ais) present');
-assert(html.includes('id="select-mascot-style"'), 'Mascot Persona selector (#select-mascot-style) present in Settings');
-assert(html.includes('id="canvas-mascot-preview"'), 'Mascot Live Preview canvas (#canvas-mascot-preview) present in Settings');
+assert(!html.includes('id="select-mascot-style"'), 'Legacy Mascot Persona changer (#select-mascot-style) removed from Settings');
+assert(html.includes('id="mascot-mode-switch"') && html.includes('id="mascot-roam-area-switch"'), 'Chroma Mascot behavior controls (#mascot-mode-switch & #mascot-roam-area-switch) present in Settings');
 assert(html.includes('id="modal-export-confirm"'), 'Export Preview & Confirmation Modal (#modal-export-confirm) present');
 
 // 2. Verify CSS Styles

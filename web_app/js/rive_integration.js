@@ -736,14 +736,14 @@
     };
   }
 
-  // --- Target 5: Marky / Chroma Mascot Companion Controller ---
+  // --- Target 5: Chroma Header Mascot Companion Controller ---
   function createMarkyMascotFallback(canvas, state) {
     if (!canvas) return null;
     var ctx = canvas.getContext('2d');
     var isPaused = false;
     var animFrame = null;
 
-    state.persona = state.persona || (typeof localStorage !== 'undefined' && localStorage.getItem('dualmark_mascot_style')) || 'chameleon_chroma';
+    state.persona = (state.persona === 'mascot_off') ? 'mascot_off' : 'chameleon_chroma';
     state.lookX = state.lookX || 0;
     state.lookY = state.lookY || 0;
     state.targetLookX = 0;
@@ -752,15 +752,14 @@
     state.nextBlink = Date.now() + 2500;
     state.isBlinking = false;
     state.celebrateTimer = 0;
-    state.laserY = 0;
     state.bobOffset = 0;
     state.tick = 0;
 
     function resize() {
       var rect = canvas.getBoundingClientRect();
       var dpr = Math.min((typeof window !== 'undefined' && window.devicePixelRatio) || 1, 2);
-      var w = rect.width || 38;
-      var h = rect.height || 38;
+      var w = rect.width || 32;
+      var h = rect.height || 32;
       if (canvas.width !== Math.floor(w * dpr) || canvas.height !== Math.floor(h * dpr)) {
         canvas.width = Math.floor(w * dpr);
         canvas.height = Math.floor(h * dpr);
@@ -777,12 +776,12 @@
       var cy = rect.top + rect.height / 2;
       var dx = e.clientX - cx;
       var dy = e.clientY - cy;
-      var maxDist = 300;
+      var maxDist = 260;
       state.targetLookX = Math.max(-1, Math.min(1, dx / maxDist));
       state.targetLookY = Math.max(-1, Math.min(1, dy / maxDist));
     };
     if (typeof window !== 'undefined') {
-      window.addEventListener('mousemove', onMouseMove, { passive: true });
+      window.addEventListener('pointermove', onMouseMove, { passive: true });
     }
 
     function render() {
@@ -803,245 +802,42 @@
       ctx.clearRect(0, 0, w, h);
 
       state.tick += 0.05;
-      if (state.persona === 'chameleon_chroma' && typeof window !== 'undefined' && window.DualMarkChameleon && typeof window.DualMarkChameleon.drawPreviewOnCanvas === 'function') {
-        window.DualMarkChameleon.drawPreviewOnCanvas(canvas, state.tick, document.body && document.body.classList.contains('theme-secret-christmas'));
-        animFrame = requestAnimationFrame(render);
-        return;
-      }
-      state.bobOffset = Math.sin(state.tick) * (1.2 * dpr);
-      state.lookX += (state.targetLookX - state.lookX) * 0.15;
-      state.lookY += (state.targetLookY - state.lookY) * 0.15;
+      state.lookX += (state.targetLookX - state.lookX) * 0.14;
+      state.lookY += (state.targetLookY - state.lookY) * 0.14;
 
       var now = Date.now();
       if (now > state.nextBlink) {
         state.isBlinking = true;
         state.blink = 1.0;
-        state.nextBlink = now + 2500 + Math.random() * 3000;
+        state.nextBlink = now + 2600 + Math.random() * 3200;
       }
       if (state.isBlinking) {
-        state.blink -= 0.12;
+        state.blink -= 0.14;
         if (state.blink <= 0) {
           state.blink = 0;
           state.isBlinking = false;
         }
       }
 
-      var isCelebrating = state.celebrateTimer > 0;
-      if (isCelebrating) {
+      var tongueProg = 0;
+      var hopY = 0;
+      if (state.celebrateTimer > 0) {
         state.celebrateTimer--;
-        state.bobOffset = Math.sin(state.tick * 3) * (2.8 * dpr);
+        var p = state.celebrateTimer / 60;
+        tongueProg = Math.min(1, p * 1.25);
+        hopY = -Math.sin(Math.min(1, p * 1.4) * Math.PI) * 5.0;
       }
 
-      var cx = w / 2;
-      var cy = h / 2 + state.bobOffset;
-      var r = Math.min(w, h) * 0.40;
-
-      // Persona 1: Cyber Reticle (Futuristic Optical HUD)
-      if (state.persona === 'cyber_reticle') {
-        ctx.save();
-        var reticleColor = isCelebrating ? '#10B981' : '#00F0FF';
-        ctx.strokeStyle = reticleColor;
-        ctx.lineWidth = 1.6 * dpr;
-
-        // Outer rotating dashed ring
-        ctx.save();
-        ctx.translate(cx, cy);
-        ctx.rotate(state.tick * 0.4);
-        ctx.beginPath();
-        ctx.setLineDash([4 * dpr, 4 * dpr]);
-        ctx.arc(0, 0, r * 0.95, 0, Math.PI * 2);
-        ctx.stroke();
-        ctx.restore();
-
-        // Inner counter-rotating ring
-        ctx.save();
-        ctx.translate(cx, cy);
-        ctx.rotate(-state.tick * 0.6);
-        ctx.beginPath();
-        ctx.setLineDash([2 * dpr, 3 * dpr]);
-        ctx.arc(0, 0, r * 0.6, 0, Math.PI * 2);
-        ctx.stroke();
-        ctx.restore();
-
-        // Crosshairs
-        ctx.beginPath();
-        ctx.moveTo(cx - r * 0.4, cy); ctx.lineTo(cx + r * 0.4, cy);
-        ctx.moveTo(cx, cy - r * 0.4); ctx.lineTo(cx, cy + r * 0.4);
-        ctx.stroke();
-
-        // Center targeting pulse dot
-        var pX = cx + state.lookX * (2.0 * dpr);
-        var pY = cy + state.lookY * (2.0 * dpr);
-        ctx.fillStyle = reticleColor;
-        ctx.shadowColor = reticleColor;
-        ctx.shadowBlur = (isCelebrating ? 10 : 5) * dpr;
-        ctx.beginPath();
-        ctx.arc(pX, pY, 2.5 * dpr, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.restore();
-
-        animFrame = requestAnimationFrame(render);
-        return;
+      if (typeof window !== 'undefined' && window.DualMarkChameleon && typeof window.DualMarkChameleon.drawPreviewOnCanvas === 'function') {
+        var isXmas = Boolean(document.body && document.body.classList.contains('theme-secret-christmas'));
+        window.DualMarkChameleon.drawPreviewOnCanvas(canvas, state.tick, isXmas, {
+          blink: state.blink,
+          lookX: state.lookX,
+          lookY: state.lookY,
+          tongueProgress: tongueProg,
+          hopY: hopY
+        });
       }
-
-      // Persona 2: Minimalist Cleanroom LED Pulse
-      if (state.persona === 'minimal_pulse') {
-        ctx.save();
-        var ledHue = isCelebrating ? '#10B981' : '#00F0FF';
-        var pulseScale = 1.0 + 0.15 * Math.sin(state.tick * (isCelebrating ? 4 : 1.5));
-        var glowR = r * 0.7 * pulseScale;
-
-        var radGrad = ctx.createRadialGradient(cx, cy, 2 * dpr, cx, cy, glowR);
-        radGrad.addColorStop(0, ledHue);
-        radGrad.addColorStop(0.5, isCelebrating ? 'rgba(16, 185, 129, 0.4)' : 'rgba(0, 240, 255, 0.35)');
-        radGrad.addColorStop(1, 'rgba(0, 240, 255, 0)');
-
-        ctx.fillStyle = radGrad;
-        ctx.beginPath();
-        ctx.arc(cx, cy, glowR, 0, Math.PI * 2);
-        ctx.fill();
-
-        ctx.fillStyle = '#FFFFFF';
-        ctx.shadowColor = ledHue;
-        ctx.shadowBlur = 8 * dpr;
-        ctx.beginPath();
-        ctx.arc(cx, cy, 3.2 * dpr, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.restore();
-
-        animFrame = requestAnimationFrame(render);
-        return;
-      }
-
-      // Persona 3: Packaging Compliance Specialist (Friendly Industrial Engineer)
-      if (state.persona === 'specialist_avatar') {
-        ctx.save();
-        // Industrial Safety Cap / Hardhat
-        ctx.fillStyle = '#F59E0B';
-        ctx.beginPath();
-        ctx.arc(cx, cy - r * 0.3, r * 0.9, Math.PI, 0);
-        ctx.fill();
-        ctx.fillStyle = '#D97706';
-        ctx.fillRect(cx - r * 0.95, cy - r * 0.3, r * 1.9, 3.5 * dpr);
-
-        // Face
-        ctx.fillStyle = '#FED7AA';
-        ctx.beginPath();
-        ctx.arc(cx, cy + r * 0.2, r * 0.75, 0, Math.PI);
-        ctx.fill();
-
-        // Safety Visor / Protective Glasses
-        var gw = r * 1.3, gh = r * 0.5;
-        var gx = cx - gw / 2, gy = cy - r * 0.2;
-        ctx.fillStyle = 'rgba(0, 240, 255, 0.4)';
-        ctx.strokeStyle = '#00F0FF';
-        ctx.lineWidth = 1.2 * dpr;
-        ctx.fillRect(gx, gy, gw, gh);
-        ctx.strokeRect(gx, gy, gw, gh);
-
-        // Barcode reflection lines on visor
-        ctx.fillStyle = 'rgba(255, 255, 255, 0.75)';
-        for (var bi = 0; bi < 4; bi++) {
-          ctx.fillRect(gx + 3 * dpr + bi * 4 * dpr, gy + 2 * dpr, 1.2 * dpr, gh - 4 * dpr);
-        }
-
-        // Eyes / Smile
-        if (isCelebrating) {
-          ctx.strokeStyle = '#10B981';
-          ctx.lineWidth = 1.5 * dpr;
-          ctx.beginPath();
-          ctx.arc(cx, cy + r * 0.45, 3 * dpr, 0, Math.PI);
-          ctx.stroke();
-        }
-        ctx.restore();
-
-        animFrame = requestAnimationFrame(render);
-        return;
-      }
-
-      // Persona 4: Marky Scanner Bot (Default)
-      // Aura / Shield Glow
-      ctx.save();
-      var glowColor = isCelebrating ? 'rgba(16, 185, 129, 0.4)' : 'rgba(0, 240, 255, 0.25)';
-      ctx.fillStyle = glowColor;
-      ctx.beginPath();
-      ctx.arc(cx, cy, r + 2.5 * dpr, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.restore();
-
-      // Bot Helmet Chassis
-      ctx.save();
-      ctx.fillStyle = '#0F172A';
-      ctx.strokeStyle = isCelebrating ? '#10B981' : '#00F0FF';
-      ctx.lineWidth = 1.6 * dpr;
-      ctx.beginPath();
-      if (ctx.roundRect) {
-        ctx.roundRect(cx - r, cy - r, r * 2, r * 2, 7 * dpr);
-      } else {
-        ctx.rect(cx - r, cy - r, r * 2, r * 2);
-      }
-      ctx.fill();
-      ctx.stroke();
-      ctx.restore();
-
-      // Visor Screen
-      var vw = r * 1.5;
-      var vh = r * 0.95;
-      var vx = cx - vw / 2;
-      var vy = cy - vh / 2;
-      ctx.save();
-      ctx.fillStyle = '#020617';
-      ctx.beginPath();
-      if (ctx.roundRect) {
-        ctx.roundRect(vx, vy, vw, vh, 4 * dpr);
-      } else {
-        ctx.rect(vx, vy, vw, vh);
-      }
-      ctx.fill();
-      ctx.restore();
-
-      // Cybernetic Optic Eyes
-      var eyeDist = 4.2 * dpr;
-      var eyeRadius = (isCelebrating ? 3.8 : 3.0) * dpr;
-      var eyeColor = isCelebrating ? '#10B981' : '#00F0FF';
-
-      if (!state.isBlinking) {
-        ctx.save();
-        ctx.fillStyle = eyeColor;
-        ctx.shadowColor = eyeColor;
-        ctx.shadowBlur = (isCelebrating ? 8 : 5) * dpr;
-
-        var lx = cx - eyeDist + state.lookX * (2.2 * dpr);
-        var rx = cx + eyeDist + state.lookX * (2.2 * dpr);
-        var ey = cy + state.lookY * (1.8 * dpr);
-
-        if (isCelebrating) {
-          ctx.lineWidth = 1.8 * dpr;
-          ctx.strokeStyle = '#10B981';
-          ctx.beginPath();
-          ctx.arc(lx, ey, eyeRadius, Math.PI, 0);
-          ctx.stroke();
-          ctx.beginPath();
-          ctx.arc(rx, ey, eyeRadius, Math.PI, 0);
-          ctx.stroke();
-        } else {
-          ctx.beginPath();
-          ctx.arc(lx, ey, eyeRadius, 0, Math.PI * 2);
-          ctx.fill();
-          ctx.beginPath();
-          ctx.arc(rx, ey, eyeRadius, 0, Math.PI * 2);
-          ctx.fill();
-        }
-        ctx.restore();
-      }
-
-      // Small Antenna on top of head
-      ctx.save();
-      ctx.fillStyle = isCelebrating ? '#10B981' : '#00F0FF';
-      ctx.beginPath();
-      ctx.arc(cx, cy - r, 1.8 * dpr, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.restore();
 
       animFrame = requestAnimationFrame(render);
     }
@@ -1049,8 +845,8 @@
 
     return {
       setPersona: function(p) {
-        state.persona = p;
-        if (p !== 'mascot_off' && isPaused && canvas.offsetParent !== null) {
+        state.persona = (p === 'mascot_off') ? 'mascot_off' : 'chameleon_chroma';
+        if (state.persona !== 'mascot_off' && isPaused && canvas.offsetParent !== null) {
           isPaused = false;
           resize();
           animFrame = requestAnimationFrame(render);
@@ -1058,7 +854,7 @@
       },
       setBoolean: function(name, val) {
         if (name === 'isCelebrating') {
-          state.celebrateTimer = val ? 90 : 0;
+          state.celebrateTimer = val ? 60 : 0;
         }
       },
       setNumber: function(name, val) {
@@ -1067,7 +863,7 @@
       },
       fireTrigger: function(name) {
         if (name === 'celebrate' || name === 'celebrateTrigger') {
-          state.celebrateTimer = 90;
+          state.celebrateTimer = 60;
         }
       },
       pause: function() {
@@ -1087,7 +883,7 @@
         if (animFrame) { cancelAnimationFrame(animFrame); animFrame = null; }
         if (typeof window !== 'undefined') {
           window.removeEventListener('resize', resize);
-          window.removeEventListener('mousemove', onMouseMove);
+          window.removeEventListener('pointermove', onMouseMove);
         }
       }
     };
@@ -1148,50 +944,47 @@
     },
 
     initMarkyMascot: function() {
-      var savedPersona = this.getMascotStyle();
+      var roamerMode = (typeof window !== 'undefined' && window.DualMarkChameleon && typeof window.DualMarkChameleon.getMode === 'function')
+        ? window.DualMarkChameleon.getMode()
+        : 'roaming';
+      var activeStyle = (roamerMode === 'off') ? 'mascot_off' : 'chameleon_chroma';
+      this._mascotStyle = activeStyle;
       this.instances.mascot = new DualMarkRiveRuntime({
         targetName: 'mascot',
         canvasId: 'canvas-rive-mascot',
         stateMachineName: 'SM_Mascot',
-        initialState: { persona: savedPersona, isCelebrating: false },
+        initialState: { persona: activeStyle, isCelebrating: false },
         onFallbackInit: createMarkyMascotFallback
       });
       var wrap = (typeof document !== 'undefined') ? document.getElementById('mascot-companion-wrap') : null;
       if (wrap) {
-        wrap.style.display = (savedPersona === 'mascot_off') ? 'none' : 'flex';
+        wrap.style.display = (roamerMode === 'docked') ? 'flex' : 'none';
       }
       return this.instances.mascot;
     },
 
     setMascotStyle: function(style) {
-      this._mascotStyle = style;
+      var normalized = (style === 'mascot_off') ? 'mascot_off' : 'chameleon_chroma';
+      this._mascotStyle = normalized;
       if (typeof localStorage !== 'undefined') {
-        localStorage.setItem('dualmark_mascot_style', style);
+        try { localStorage.setItem('dualmark_mascot_style', normalized); } catch (e) {}
       }
       if (this.instances.mascot && this.instances.mascot.fallbackController && typeof this.instances.mascot.fallbackController.setPersona === 'function') {
-        this.instances.mascot.fallbackController.setPersona(style);
+        this.instances.mascot.fallbackController.setPersona(normalized);
       }
       var wrap = (typeof document !== 'undefined') ? document.getElementById('mascot-companion-wrap') : null;
       var roamerMode = (typeof window !== 'undefined' && window.DualMarkChameleon) ? window.DualMarkChameleon.getMode() : 'docked';
       if (wrap) {
-        var showDocked = (style !== 'mascot_off' && roamerMode === 'docked');
+        var showDocked = (normalized !== 'mascot_off' && roamerMode === 'docked');
         wrap.style.display = showDocked ? 'flex' : 'none';
         if (showDocked && this.instances.mascot && this.instances.mascot.fallbackController && this.instances.mascot.fallbackController.resume) {
           this.instances.mascot.fallbackController.resume();
         }
       }
-      if (this.instances.mascotPreview && this.instances.mascotPreview.fallbackController && typeof this.instances.mascotPreview.fallbackController.setPersona === 'function') {
-        this.instances.mascotPreview.fallbackController.setPersona(style);
-      }
     },
 
     getMascotStyle: function() {
-      if (this._mascotStyle) return this._mascotStyle;
-      if (typeof localStorage !== 'undefined') {
-        var s = localStorage.getItem('dualmark_mascot_style');
-        if (s) return s;
-      }
-      return 'chameleon_chroma';
+      return this._mascotStyle === 'mascot_off' ? 'mascot_off' : 'chameleon_chroma';
     },
 
     setActiveTab: function(tabId) {
@@ -1624,6 +1417,7 @@
           return;
         }
         var dt = (now - self.lastTime) / 1000;
+        if (dt < 0) dt = 0;
         if (dt > 0.1) dt = 0.1;
         self.update(dt);
         self.render();
@@ -1855,9 +1649,10 @@
       // 6. Action Ripple Waves
       for (var rp = 0; rp < this.ripples.length; rp++) {
         var ripObj = this.ripples[rp];
+        if (!ripObj || !(ripObj.radius > 0)) continue;
         ctx.save();
         ctx.beginPath();
-        ctx.arc(ripObj.x, ripObj.y, ripObj.radius, 0, Math.PI * 2);
+        ctx.arc(ripObj.x, ripObj.y, Math.max(0.5, ripObj.radius), 0, Math.PI * 2);
         ctx.strokeStyle = theme.rippleColor.replace(/[\d\.]+\)$/, ripObj.alpha + ')');
         ctx.lineWidth = 1.8;
         ctx.stroke();
