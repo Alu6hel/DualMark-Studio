@@ -23,10 +23,11 @@
     this.packageHeightMm = 55;
 
     // 1D Barcode physical dimensions (mm) and position (center mm)
+    // Positioned cleanly compliant (~59.4 mm edge-to-edge >= 50 mm Sunrise 2027 standard)
     this.barcode1d = {
       w: 37.3, // Standard nominal UPC-A width at 100% magnification
       h: 25.9, // Standard nominal UPC-A height
-      x: 35,   // Center X in mm
+      x: 28,   // Center X in mm (right edge at 46.65 mm)
       y: 27.5
     };
 
@@ -34,7 +35,7 @@
     this.barcode2d = {
       w: 16.0, // Standard 2D GS1 QR size (16x16mm at 0.38mm module)
       h: 16.0,
-      x: 105,  // Center X in mm
+      x: 114,  // Center X in mm (left edge at 106.0 mm -> 59.35 mm clearance)
       y: 27.5
     };
 

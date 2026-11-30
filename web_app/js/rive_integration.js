@@ -214,32 +214,31 @@
   function createClearanceGaugeFallback(canvas, state) {
     if (!canvas) return null;
     var ctx = canvas.getContext('2d');
-    var isPaused = false;
+    var isPaused = true; // Paused until Tab 2 is active
     var animFrame = null;
 
-    state.distanceMm = state.distanceMm || 52.4;
-    state.targetMm = state.targetMm || 52.4;
+    state.distanceMm = state.distanceMm || 59.4;
+    state.targetMm = state.targetMm || 59.4;
     state.isCompliant = (state.isCompliant !== false);
     state.snapPulse = 0;
     state.rippleRadius = 0;
 
     function resize() {
       var rect = canvas.getBoundingClientRect();
-      var dpr = (typeof window !== 'undefined' && window.devicePixelRatio) || 1;
-      var w = rect.width || 220;
-      var h = rect.height || 220;
+      var dpr = Math.min((typeof window !== 'undefined' && window.devicePixelRatio) || 1, 2);
+      var w = rect.width || 130;
+      var h = rect.height || 130;
       if (canvas.width !== Math.floor(w * dpr) || canvas.height !== Math.floor(h * dpr)) {
         canvas.width = Math.floor(w * dpr);
         canvas.height = Math.floor(h * dpr);
       }
     }
     resize();
-    if (typeof window !== 'undefined') window.addEventListener('resize', resize);
+    if (typeof window !== 'undefined') window.addEventListener('resize', resize, { passive: true });
 
     function render() {
-      if (isPaused) return;
-      resize();
-      var dpr = (typeof window !== 'undefined' && window.devicePixelRatio) || 1;
+      if (isPaused) { animFrame = null; return; }
+      var dpr = Math.min((typeof window !== 'undefined' && window.devicePixelRatio) || 1, 2);
       var w = canvas.width;
       var h = canvas.height;
       var cx = w / 2;
@@ -341,7 +340,6 @@
 
       animFrame = requestAnimationFrame(render);
     }
-    animFrame = requestAnimationFrame(render);
 
     return {
       setNumber: function(name, val) {
@@ -360,16 +358,21 @@
           state.rippleRadius = 0;
         }
       },
-      pause: function() { isPaused = true; },
+      pause: function() {
+        isPaused = true;
+        if (animFrame) { cancelAnimationFrame(animFrame); animFrame = null; }
+      },
       resume: function() {
         if (isPaused) {
           isPaused = false;
+          resize();
           animFrame = requestAnimationFrame(render);
         }
       },
       destroy: function() {
         isPaused = true;
-        if (animFrame) cancelAnimationFrame(animFrame);
+        if (animFrame) { cancelAnimationFrame(animFrame); animFrame = null; }
+        if (typeof window !== 'undefined') window.removeEventListener('resize', resize);
       }
     };
   }
@@ -378,7 +381,7 @@
   function createScannerHudFallback(canvas, state) {
     if (!canvas) return null;
     var ctx = canvas.getContext('2d');
-    var isPaused = false;
+    var isPaused = true; // Paused until Tab 4 is active
     var animFrame = null;
 
     state.isScanning = (state.isScanning !== false);
@@ -391,7 +394,7 @@
 
     function resize() {
       var rect = canvas.getBoundingClientRect();
-      var dpr = (typeof window !== 'undefined' && window.devicePixelRatio) || 1;
+      var dpr = Math.min((typeof window !== 'undefined' && window.devicePixelRatio) || 1, 2);
       var w = rect.width || 320;
       var h = rect.height || 220;
       if (canvas.width !== Math.floor(w * dpr) || canvas.height !== Math.floor(h * dpr)) {
@@ -400,12 +403,11 @@
       }
     }
     resize();
-    if (typeof window !== 'undefined') window.addEventListener('resize', resize);
+    if (typeof window !== 'undefined') window.addEventListener('resize', resize, { passive: true });
 
     function render() {
-      if (isPaused) return;
-      resize();
-      var dpr = (typeof window !== 'undefined' && window.devicePixelRatio) || 1;
+      if (isPaused) { animFrame = null; return; }
+      var dpr = Math.min((typeof window !== 'undefined' && window.devicePixelRatio) || 1, 2);
       var w = canvas.width;
       var h = canvas.height;
       ctx.clearRect(0, 0, w, h);
@@ -472,7 +474,6 @@
 
       animFrame = requestAnimationFrame(render);
     }
-    animFrame = requestAnimationFrame(render);
 
     return {
       setBoolean: function(name, val) {
@@ -489,16 +490,21 @@
           setTimeout(function() { state.reticleScale = 1.0; }, 120);
         }
       },
-      pause: function() { isPaused = true; },
+      pause: function() {
+        isPaused = true;
+        if (animFrame) { cancelAnimationFrame(animFrame); animFrame = null; }
+      },
       resume: function() {
         if (isPaused) {
           isPaused = false;
+          resize();
           animFrame = requestAnimationFrame(render);
         }
       },
       destroy: function() {
         isPaused = true;
-        if (animFrame) cancelAnimationFrame(animFrame);
+        if (animFrame) { cancelAnimationFrame(animFrame); animFrame = null; }
+        if (typeof window !== 'undefined') window.removeEventListener('resize', resize);
       }
     };
   }
@@ -507,7 +513,7 @@
   function createPrinterFallback(canvas, state) {
     if (!canvas) return null;
     var ctx = canvas.getContext('2d');
-    var isPaused = false;
+    var isPaused = true; // Paused until Tab 6 is active
     var animFrame = null;
 
     state.printerState = state.printerState || 0; // 0=Idle, 1=Connecting, 2=Printing, 3=Error, 4=Success
@@ -516,21 +522,20 @@
 
     function resize() {
       var rect = canvas.getBoundingClientRect();
-      var dpr = (typeof window !== 'undefined' && window.devicePixelRatio) || 1;
-      var w = rect.width || 180;
-      var h = rect.height || 80;
+      var dpr = Math.min((typeof window !== 'undefined' && window.devicePixelRatio) || 1, 2);
+      var w = rect.width || 140;
+      var h = rect.height || 60;
       if (canvas.width !== Math.floor(w * dpr) || canvas.height !== Math.floor(h * dpr)) {
         canvas.width = Math.floor(w * dpr);
         canvas.height = Math.floor(h * dpr);
       }
     }
     resize();
-    if (typeof window !== 'undefined') window.addEventListener('resize', resize);
+    if (typeof window !== 'undefined') window.addEventListener('resize', resize, { passive: true });
 
     function render() {
-      if (isPaused) return;
-      resize();
-      var dpr = (typeof window !== 'undefined' && window.devicePixelRatio) || 1;
+      if (isPaused) { animFrame = null; return; }
+      var dpr = Math.min((typeof window !== 'undefined' && window.devicePixelRatio) || 1, 2);
       var w = canvas.width;
       var h = canvas.height;
       ctx.clearRect(0, 0, w, h);
@@ -601,7 +606,6 @@
 
       animFrame = requestAnimationFrame(render);
     }
-    animFrame = requestAnimationFrame(render);
 
     return {
       setNumber: function(name, val) {
@@ -612,16 +616,21 @@
           state.feedOffset = 0;
         }
       },
-      pause: function() { isPaused = true; },
+      pause: function() {
+        isPaused = true;
+        if (animFrame) { cancelAnimationFrame(animFrame); animFrame = null; }
+      },
       resume: function() {
         if (isPaused) {
           isPaused = false;
+          resize();
           animFrame = requestAnimationFrame(render);
         }
       },
       destroy: function() {
         isPaused = true;
-        if (animFrame) cancelAnimationFrame(animFrame);
+        if (animFrame) { cancelAnimationFrame(animFrame); animFrame = null; }
+        if (typeof window !== 'undefined') window.removeEventListener('resize', resize);
       }
     };
   }
@@ -630,7 +639,7 @@
   function createFsmaSealFallback(canvas, state) {
     if (!canvas) return null;
     var ctx = canvas.getContext('2d');
-    var isPaused = false;
+    var isPaused = true; // Paused until Tab 5 is active
     var animFrame = null;
 
     state.isSigned = Boolean(state.isSigned);
@@ -638,21 +647,20 @@
 
     function resize() {
       var rect = canvas.getBoundingClientRect();
-      var dpr = (typeof window !== 'undefined' && window.devicePixelRatio) || 1;
-      var w = rect.width || 100;
-      var h = rect.height || 100;
+      var dpr = Math.min((typeof window !== 'undefined' && window.devicePixelRatio) || 1, 2);
+      var w = rect.width || 48;
+      var h = rect.height || 48;
       if (canvas.width !== Math.floor(w * dpr) || canvas.height !== Math.floor(h * dpr)) {
         canvas.width = Math.floor(w * dpr);
         canvas.height = Math.floor(h * dpr);
       }
     }
     resize();
-    if (typeof window !== 'undefined') window.addEventListener('resize', resize);
+    if (typeof window !== 'undefined') window.addEventListener('resize', resize, { passive: true });
 
     function render() {
-      if (isPaused) return;
-      resize();
-      var dpr = (typeof window !== 'undefined' && window.devicePixelRatio) || 1;
+      if (isPaused) { animFrame = null; return; }
+      var dpr = Math.min((typeof window !== 'undefined' && window.devicePixelRatio) || 1, 2);
       var w = canvas.width;
       var h = canvas.height;
       ctx.clearRect(0, 0, w, h);
@@ -699,7 +707,6 @@
 
       animFrame = requestAnimationFrame(render);
     }
-    animFrame = requestAnimationFrame(render);
 
     return {
       setBoolean: function(name, val) {
@@ -710,28 +717,33 @@
           state.rotation += 0.2;
         }
       },
-      pause: function() { isPaused = true; },
+      pause: function() {
+        isPaused = true;
+        if (animFrame) { cancelAnimationFrame(animFrame); animFrame = null; }
+      },
       resume: function() {
         if (isPaused) {
           isPaused = false;
+          resize();
           animFrame = requestAnimationFrame(render);
         }
       },
       destroy: function() {
         isPaused = true;
-        if (animFrame) cancelAnimationFrame(animFrame);
+        if (animFrame) { cancelAnimationFrame(animFrame); animFrame = null; }
+        if (typeof window !== 'undefined') window.removeEventListener('resize', resize);
       }
     };
   }
 
-  // --- Target 5: Marky Mascot Cybernetic Companion Controller ---
+  // --- Target 5: Marky / Chroma Mascot Companion Controller ---
   function createMarkyMascotFallback(canvas, state) {
     if (!canvas) return null;
     var ctx = canvas.getContext('2d');
     var isPaused = false;
     var animFrame = null;
 
-    state.persona = state.persona || (typeof localStorage !== 'undefined' && localStorage.getItem('dualmark_mascot_style')) || 'marky_scanner';
+    state.persona = state.persona || (typeof localStorage !== 'undefined' && localStorage.getItem('dualmark_mascot_style')) || 'chameleon_chroma';
     state.lookX = state.lookX || 0;
     state.lookY = state.lookY || 0;
     state.targetLookX = 0;
@@ -746,7 +758,7 @@
 
     function resize() {
       var rect = canvas.getBoundingClientRect();
-      var dpr = (typeof window !== 'undefined' && window.devicePixelRatio) || 1;
+      var dpr = Math.min((typeof window !== 'undefined' && window.devicePixelRatio) || 1, 2);
       var w = rect.width || 38;
       var h = rect.height || 38;
       if (canvas.width !== Math.floor(w * dpr) || canvas.height !== Math.floor(h * dpr)) {
@@ -755,35 +767,47 @@
       }
     }
     resize();
-    if (typeof window !== 'undefined') window.addEventListener('resize', resize);
+    if (typeof window !== 'undefined') window.addEventListener('resize', resize, { passive: true });
 
+    var onMouseMove = function(e) {
+      if (isPaused || state.persona === 'mascot_off') return;
+      var rect = canvas.getBoundingClientRect();
+      if (!rect.width) return;
+      var cx = rect.left + rect.width / 2;
+      var cy = rect.top + rect.height / 2;
+      var dx = e.clientX - cx;
+      var dy = e.clientY - cy;
+      var maxDist = 300;
+      state.targetLookX = Math.max(-1, Math.min(1, dx / maxDist));
+      state.targetLookY = Math.max(-1, Math.min(1, dy / maxDist));
+    };
     if (typeof window !== 'undefined') {
-      window.addEventListener('mousemove', function(e) {
-        var rect = canvas.getBoundingClientRect();
-        var cx = rect.left + rect.width / 2;
-        var cy = rect.top + rect.height / 2;
-        var dx = e.clientX - cx;
-        var dy = e.clientY - cy;
-        var maxDist = 300;
-        state.targetLookX = Math.max(-1, Math.min(1, dx / maxDist));
-        state.targetLookY = Math.max(-1, Math.min(1, dy / maxDist));
-      });
+      window.addEventListener('mousemove', onMouseMove, { passive: true });
     }
 
     function render() {
-      if (isPaused) return;
-      resize();
-      var dpr = (typeof window !== 'undefined' && window.devicePixelRatio) || 1;
+      if (isPaused || state.persona === 'mascot_off') {
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        animFrame = null;
+        return;
+      }
+      // Pause rendering if canvas is currently hidden (e.g. docked header hidden while roaming)
+      if (canvas.offsetParent === null) {
+        isPaused = true;
+        animFrame = null;
+        return;
+      }
+      var dpr = Math.min((typeof window !== 'undefined' && window.devicePixelRatio) || 1, 2);
       var w = canvas.width;
       var h = canvas.height;
       ctx.clearRect(0, 0, w, h);
 
-      if (state.persona === 'mascot_off') {
+      state.tick += 0.05;
+      if (state.persona === 'chameleon_chroma' && typeof window !== 'undefined' && window.DualMarkChameleon && typeof window.DualMarkChameleon.drawPreviewOnCanvas === 'function') {
+        window.DualMarkChameleon.drawPreviewOnCanvas(canvas, state.tick, document.body && document.body.classList.contains('theme-secret-christmas'));
         animFrame = requestAnimationFrame(render);
         return;
       }
-
-      state.tick += 0.05;
       state.bobOffset = Math.sin(state.tick) * (1.2 * dpr);
       state.lookX += (state.targetLookX - state.lookX) * 0.15;
       state.lookY += (state.targetLookY - state.lookY) * 0.15;
@@ -1026,6 +1050,11 @@
     return {
       setPersona: function(p) {
         state.persona = p;
+        if (p !== 'mascot_off' && isPaused && canvas.offsetParent !== null) {
+          isPaused = false;
+          resize();
+          animFrame = requestAnimationFrame(render);
+        }
       },
       setBoolean: function(name, val) {
         if (name === 'isCelebrating') {
@@ -1041,16 +1070,25 @@
           state.celebrateTimer = 90;
         }
       },
-      pause: function() { isPaused = true; },
+      pause: function() {
+        isPaused = true;
+        if (animFrame) { cancelAnimationFrame(animFrame); animFrame = null; }
+      },
       resume: function() {
+        if (state.persona === 'mascot_off') return;
         if (isPaused) {
           isPaused = false;
+          resize();
           animFrame = requestAnimationFrame(render);
         }
       },
       destroy: function() {
         isPaused = true;
-        if (animFrame) cancelAnimationFrame(animFrame);
+        if (animFrame) { cancelAnimationFrame(animFrame); animFrame = null; }
+        if (typeof window !== 'undefined') {
+          window.removeEventListener('resize', resize);
+          window.removeEventListener('mousemove', onMouseMove);
+        }
       }
     };
   }
@@ -1134,8 +1172,13 @@
         this.instances.mascot.fallbackController.setPersona(style);
       }
       var wrap = (typeof document !== 'undefined') ? document.getElementById('mascot-companion-wrap') : null;
+      var roamerMode = (typeof window !== 'undefined' && window.DualMarkChameleon) ? window.DualMarkChameleon.getMode() : 'docked';
       if (wrap) {
-        wrap.style.display = (style === 'mascot_off') ? 'none' : 'flex';
+        var showDocked = (style !== 'mascot_off' && roamerMode === 'docked');
+        wrap.style.display = showDocked ? 'flex' : 'none';
+        if (showDocked && this.instances.mascot && this.instances.mascot.fallbackController && this.instances.mascot.fallbackController.resume) {
+          this.instances.mascot.fallbackController.resume();
+        }
       }
       if (this.instances.mascotPreview && this.instances.mascotPreview.fallbackController && typeof this.instances.mascotPreview.fallbackController.setPersona === 'function') {
         this.instances.mascotPreview.fallbackController.setPersona(style);
@@ -1148,7 +1191,33 @@
         var s = localStorage.getItem('dualmark_mascot_style');
         if (s) return s;
       }
-      return 'marky_scanner';
+      return 'chameleon_chroma';
+    },
+
+    setActiveTab: function(tabId) {
+      this._activeTab = tabId || 'tab-synth';
+      var mapping = {
+        clearance: 'tab-clearance',
+        scanner: 'tab-scanner',
+        seal: 'tab-fsma',
+        printer: 'tab-exports'
+      };
+      for (var key in mapping) {
+        var inst = this.instances[key];
+        if (!inst || !inst.fallbackController) continue;
+        if (mapping[key] === this._activeTab) {
+          if (typeof inst.fallbackController.resume === 'function') inst.fallbackController.resume();
+        } else {
+          if (typeof inst.fallbackController.pause === 'function') inst.fallbackController.pause();
+        }
+      }
+    },
+
+    resumePreview: function(active) {
+      var inst = this.instances.mascotPreview;
+      if (!inst || !inst.fallbackController) return;
+      if (active && typeof inst.fallbackController.resume === 'function') inst.fallbackController.resume();
+      else if (!active && typeof inst.fallbackController.pause === 'function') inst.fallbackController.pause();
     },
 
     initMascotPreview: function(canvasId) {
@@ -1196,6 +1265,23 @@
         this.instances.mascot.celebrate = function() {
           DualMarkRiveEngine.triggerMascotCelebrate();
         };
+      }
+      if (typeof document !== 'undefined') {
+        var selfEngine = this;
+        document.addEventListener('visibilitychange', function() {
+          for (var k in selfEngine.instances) {
+            var fc = selfEngine.instances[k] && selfEngine.instances[k].fallbackController;
+            if (!fc) continue;
+            if (document.hidden) {
+              if (typeof fc.pause === 'function') fc.pause();
+            } else if (k === 'mascot') {
+              if (typeof fc.resume === 'function') fc.resume();
+            }
+          }
+          if (!document.hidden && selfEngine._activeTab) {
+            selfEngine.setActiveTab(selfEngine._activeTab);
+          }
+        });
       }
     },
 
@@ -1256,6 +1342,9 @@
           this.instances.clearance.fireTrigger('snapPulse');
         }
       }
+      if (typeof window !== 'undefined' && window.DualMarkChameleon && typeof window.DualMarkChameleon.setComplianceState === 'function') {
+        window.DualMarkChameleon.setComplianceState(isCompliant, distanceMm);
+      }
     },
 
     triggerScannerAcquired: function(isScanning, hasLock, targetSymbology, didAcquire) {
@@ -1293,6 +1382,9 @@
       if (this.instances.mascot) {
         this.instances.mascot.setBoolean('isCelebrating', true);
         this.instances.mascot.fireTrigger('celebrate');
+      }
+      if (typeof window !== 'undefined' && window.DualMarkChameleon && typeof window.DualMarkChameleon.celebrate === 'function') {
+        window.DualMarkChameleon.celebrate();
       }
       if (this.liveBackground && typeof this.liveBackground.createRipple === 'function') {
         var cx = (typeof window !== 'undefined' ? window.innerWidth / 2 : 200);
@@ -1348,34 +1440,47 @@
         rippleColor: 'rgba(0, 240, 255, 0.55)'
       },
       'theme-light': {
-        name: 'Clean Room Light',
-        bgGradient: ['#F1F5F9', '#E2E8F0'],
-        gridColor: 'rgba(2, 132, 199, 0.05)',
-        filamentColor: 'rgba(2, 132, 199, 0.10)',
-        particleColors: ['#0284C7', '#0EA5E9', '#38BDF8'],
-        laserColor: 'rgba(2, 132, 199, 0.25)',
-        laserGlow: 'rgba(2, 132, 199, 0.08)',
-        rippleColor: 'rgba(2, 132, 199, 0.35)'
+        name: 'Warm Editorial Light',
+        bgGradient: ['#F7F6F2', '#EFECE4'],
+        gridColor: 'rgba(180, 145, 92, 0.055)',
+        filamentColor: 'rgba(217, 119, 6, 0.06)',
+        particleColors: ['rgba(217,119,6,0.22)', 'rgba(148,163,184,0.22)', 'rgba(16,185,129,0.20)', 'rgba(180,83,9,0.18)'],
+        laserColor: 'rgba(217, 119, 6, 0.0)',
+        laserGlow: 'rgba(217, 119, 6, 0.0)',
+        rippleColor: 'rgba(217, 119, 6, 0.28)',
+        subtleMode: true
       },
       'theme-outdoor': {
         name: 'Outdoor High-Contrast',
         bgGradient: ['#FFFFFF', '#F8FAFC'],
-        gridColor: 'rgba(0, 0, 0, 0.06)',
-        filamentColor: 'rgba(0, 0, 0, 0.12)',
-        particleColors: ['#000000', '#334155', '#0284C7'],
-        laserColor: 'rgba(0, 0, 0, 0.3)',
-        laserGlow: 'rgba(0, 0, 0, 0.1)',
-        rippleColor: 'rgba(0, 0, 0, 0.4)'
+        gridColor: 'rgba(0, 0, 0, 0.04)',
+        filamentColor: 'rgba(0, 0, 0, 0.08)',
+        particleColors: ['#000000', '#334155', '#0284C7', '#1E293B'],
+        laserColor: 'rgba(0, 0, 0, 0.0)',
+        laserGlow: 'rgba(0, 0, 0, 0.0)',
+        rippleColor: 'rgba(0, 0, 0, 0.25)',
+        subtleMode: true
+      },
+      'theme-secret-christmas': {
+        name: 'Winter Pine & Gold',
+        bgGradient: ['#06120E', '#0E221B'],
+        gridColor: 'rgba(245, 194, 91, 0.045)',
+        filamentColor: 'rgba(245, 194, 91, 0.08)',
+        particleColors: ['#FFFFFF', '#FDE68A', '#E2F8F0', '#F5C25B'],
+        laserColor: 'rgba(245, 194, 91, 0.0)',
+        laserGlow: 'rgba(245, 194, 91, 0.0)',
+        rippleColor: 'rgba(245, 194, 91, 0.42)',
+        isChristmas: true
       },
       'default': {
-        name: 'Industrial Obsidian',
-        bgGradient: ['#070B14', '#0D1527'],
-        gridColor: 'rgba(0, 240, 255, 0.05)',
-        filamentColor: 'rgba(0, 240, 255, 0.12)',
-        particleColors: ['#00F0FF', '#38BDF8', '#64748B', '#0EA5E9'],
-        laserColor: 'rgba(0, 240, 255, 0.28)',
-        laserGlow: 'rgba(0, 240, 255, 0.12)',
-        rippleColor: 'rgba(0, 240, 255, 0.45)'
+        name: 'Obsidian Dark',
+        bgGradient: ['#0A0B0E', '#11141B'],
+        gridColor: 'rgba(245, 194, 91, 0.035)',
+        filamentColor: 'rgba(245, 194, 91, 0.075)',
+        particleColors: ['rgba(245,194,91,0.38)', 'rgba(148,163,184,0.28)', 'rgba(16,185,129,0.32)', 'rgba(255,255,255,0.22)'],
+        laserColor: 'rgba(245, 194, 91, 0.14)',
+        laserGlow: 'rgba(245, 194, 91, 0.06)',
+        rippleColor: 'rgba(245, 194, 91, 0.35)'
       }
     },
 
@@ -1429,7 +1534,9 @@
     detectCurrentTheme: function() {
       if (typeof document === 'undefined') return;
       var b = document.body;
-      if (b.classList.contains('theme-mascot-amber')) {
+      if (b.classList.contains('theme-secret-christmas')) {
+        this.activeTheme = 'theme-secret-christmas';
+      } else if (b.classList.contains('theme-mascot-amber')) {
         this.activeTheme = 'theme-mascot-amber';
       } else if (b.classList.contains('theme-mascot-cyber')) {
         this.activeTheme = 'theme-mascot-cyber';
@@ -1569,8 +1676,24 @@
       var mActive = this.mouse.active;
       var mRad = this.mouse.radius;
 
+      var activeThemeObj = this.themes[this.activeTheme] || this.themes['default'];
+      var isChristmas = Boolean(activeThemeObj.isChristmas);
+
       for (var i = 0; i < this.particles.length; i++) {
         var p = this.particles[i];
+        if (isChristmas) {
+          // Gentle snow drift downward with soft sinusoidal breeze
+          p.x += (Math.sin(p.angle * 1.4 + i) * 0.32 + p.vx * 0.25) * 60 * dt;
+          p.y += (0.42 + (p.radius * 0.16)) * 60 * dt;
+          p.angle += 0.015;
+          if (p.y > h + 16) {
+            p.y = -12;
+            p.x = Math.random() * w;
+          }
+          if (p.x < -16) p.x = w + 16;
+          else if (p.x > w + 16) p.x = -16;
+          continue;
+        }
         p.x += p.vx * 60 * dt;
         p.y += p.vy * 60 * dt;
         p.angle += p.vAngle;
@@ -1641,38 +1764,59 @@
       ctx.strokeRect(w - 20 - markSize, h - 20 - markSize, markSize, markSize);
       ctx.restore();
 
-      // 3. Filaments
-      ctx.save();
-      ctx.lineWidth = 0.8;
-      var maxConnectDist = 110;
+      // 3. Filaments (disabled on calm light/christmas themes for editorial neatness)
       var len = this.particles.length;
-      for (var i = 0; i < len; i++) {
-        var pi = this.particles[i];
-        for (var j = i + 1; j < len; j++) {
-          var pj = this.particles[j];
-          var fdx = pi.x - pj.x;
-          var fdy = pi.y - pj.y;
-          var fdist = Math.sqrt(fdx * fdx + fdy * fdy);
-          if (fdist < maxConnectDist) {
-            var alpha = (1 - fdist / maxConnectDist) * 0.7;
-            ctx.strokeStyle = theme.filamentColor.replace(/[\d\.]+\)$/, alpha + ')');
-            ctx.beginPath();
-            ctx.moveTo(pi.x, pi.y);
-            ctx.lineTo(pj.x, pj.y);
-            ctx.stroke();
+      if (!theme.subtleMode && !theme.isChristmas) {
+        ctx.save();
+        ctx.lineWidth = 0.8;
+        var maxConnectDist = 110;
+        for (var i = 0; i < len; i++) {
+          var pi = this.particles[i];
+          for (var j = i + 1; j < len; j++) {
+            var pj = this.particles[j];
+            var fdx = pi.x - pj.x;
+            var fdy = pi.y - pj.y;
+            var fdist = Math.sqrt(fdx * fdx + fdy * fdy);
+            if (fdist < maxConnectDist) {
+              var alpha = (1 - fdist / maxConnectDist) * 0.55;
+              ctx.strokeStyle = theme.filamentColor.replace(/[\d\.]+\)$/, alpha + ')');
+              ctx.beginPath();
+              ctx.moveTo(pi.x, pi.y);
+              ctx.lineTo(pj.x, pj.y);
+              ctx.stroke();
+            }
           }
         }
+        ctx.restore();
       }
-      ctx.restore();
 
-      // 4. Interactive Particles
+      // 4. Interactive Particles / Soft Festive Snowflakes
       ctx.save();
-      for (var k = 0; k < len; k++) {
+      var particleLimit = theme.isChristmas ? Math.min(len, 28) : (theme.subtleMode ? Math.min(len, 18) : len);
+      for (var k = 0; k < particleLimit; k++) {
         var pt = this.particles[k];
         var pCol = theme.particleColors[pt.colorIndex % theme.particleColors.length];
         ctx.fillStyle = pCol;
         ctx.save();
         ctx.translate(pt.x, pt.y);
+        if (theme.isChristmas) {
+          var snowAlpha = 0.25 + 0.30 * (0.5 + 0.5 * Math.sin(pt.angle * 2 + k));
+          ctx.globalAlpha = snowAlpha;
+          if (k % 5 === 0) {
+            // Subtle warm gold 4-point micro-star twinkle
+            ctx.fillStyle = '#F5C25B';
+            var sr = pt.radius * 1.1;
+            ctx.fillRect(-sr, -0.5, sr * 2, 1);
+            ctx.fillRect(-0.5, -sr, 1, sr * 2);
+          } else {
+            ctx.fillStyle = '#FFFFFF';
+            ctx.beginPath();
+            ctx.arc(0, 0, pt.radius * 0.95, 0, Math.PI * 2);
+            ctx.fill();
+          }
+          ctx.restore();
+          continue;
+        }
         ctx.rotate(pt.angle);
 
         if (pt.shape === 'rect') {
@@ -1686,8 +1830,8 @@
       }
       ctx.restore();
 
-      // 5. Optical Scanner Laser Sweep Beam
-      if (this.scanLine.active && this.scanLine.y >= -20 && this.scanLine.y <= h + 20) {
+      // 5. Optical Scanner Laser Sweep Beam (skipped in subtle/christmas modes)
+      if (!theme.subtleMode && !theme.isChristmas && this.scanLine.active && this.scanLine.y >= -20 && this.scanLine.y <= h + 20) {
         ctx.save();
         var sy = this.scanLine.y;
         var laserGrad = ctx.createLinearGradient(0, sy - 18, 0, sy + 18);

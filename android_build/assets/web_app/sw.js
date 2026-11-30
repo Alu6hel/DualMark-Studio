@@ -3,13 +3,15 @@
  * Provides 100% offline cache-first execution for factory cleanrooms and remote packaging lines.
  */
 
-const CACHE_NAME = 'dualmark-v1.1.0-airgap';
+const CACHE_NAME = 'dualmark-v1.2.0-airgap';
 
 const ASSETS_TO_CACHE = [
   './',
   './index.html',
   './manifest.json',
   './css/style.css',
+  './logos/company_logo_dark.png',
+  './logos/company_logo_gold.png',
   './logos/dualmark_logo_512.png',
   './logos/dualmark_logo_192.png',
   './logos/dualmark_logo.svg',
@@ -45,6 +47,7 @@ const ASSETS_TO_CACHE = [
   './js/features/touch_gestures.js',
   './js/features/ui_layout.js',
   './js/features/preset_loaders.js',
+  './js/features/chameleon_mascot.js',
   './js/i18n.js',
   './js/rive_integration.js',
   './js/app.js',
@@ -115,6 +118,7 @@ self.addEventListener('fetch', (event) => {
         if (event.request.mode === 'navigate') {
           return caches.match('./index.html');
         }
+        return new Response('', { status: 504, statusText: 'Offline Air-Gap Mode' });
       });
     })
   );

@@ -1,23 +1,20 @@
 <!DOCTYPE html>
-<html lang="en" style="background-color: #070B14;">
+<html lang="en">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
   <title>DualMark Studio — Packaging Pre-Flight & Field Traceability</title>
   <meta name="description" content="Air-gapped workstation for 1D UPC-A barcode generation, dynamic 2D GS1 Digital Link routing, 50mm clearance validation, and FSMA Rule 204 traceability documentation.">
-  <link rel="icon" type="image/svg+xml" href="logos/dualmark_logo.svg">
+  <link rel="icon" type="image/png" href="logos/company_logo_dark.png">
   <link rel="manifest" href="manifest.json">
-  <meta name="theme-color" content="#00F0FF">
+  <meta name="theme-color" content="#F7F6F2">
   <meta name="apple-mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <meta name="apple-mobile-web-app-title" content="DualMark">
   <link rel="apple-touch-icon" href="logos/apple-touch-icon.png">
   <link rel="stylesheet" href="css/style.css">
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 </head>
-<body>
+<body class="theme-light">
 
   <!-- Live GPU-Accelerated Vector Interactive Background -->
   <canvas id="dualmark-live-bg"></canvas>
@@ -25,41 +22,137 @@
   <!-- Top App Header -->
   <header class="app-header">
     <div class="brand-wrap">
-      <img src="logos/dualmark_logo_512.png" alt="DualMark Emblem" class="brand-icon">
+      <div class="brand-logo-wrap" aria-hidden="true">
+        <img src="logos/company_logo_dark.png" alt="DualMark Company Emblem" class="brand-icon brand-logo-dark">
+        <img src="logos/company_logo_gold.png" alt="DualMark Company Emblem" class="brand-icon brand-logo-gold">
+      </div>
       <div class="brand-title">
-        DualMark Studio
+        <span class="brand-name-text">DualMark Studio</span>
         <span class="brand-badge" data-i18n="brand.badge_sunrise">SUNRISE 2027</span>
         <span id="header-license-badge" class="brand-badge badge-free" style="cursor:pointer;" title="Click to view Commercial Licensing & Editions" data-i18n="badge.free" data-i18n-title="header.tooltip_settings">FREE</span>
       </div>
     </div>
     <div class="header-actions">
-      <div id="mascot-companion-wrap" style="display: flex; align-items: center; justify-content: center; cursor: pointer; margin-right: 2px;" title="Marky — DualMark AI Assistant (Click for Status)" data-i18n-title="header.tooltip_mascot">
-        <canvas id="canvas-rive-mascot" width="32" height="32" style="width:32px; height:32px; border-radius:50%; background:rgba(0,240,255,0.08); border:1px solid rgba(0,240,255,0.3); display:block;"></canvas>
+      <div id="mascot-companion-wrap" style="display: none; align-items: center; justify-content: center; cursor: pointer; margin-right: 2px;" title="Chroma — DualMark AI Companion (Click for Status)" data-i18n-title="header.tooltip_mascot">
+        <canvas id="canvas-rive-mascot" width="32" height="32" style="width:32px; height:32px; border-radius:50%; background:var(--chip-bg); border:1px solid var(--border-color); display:block;"></canvas>
       </div>
-      <button id="btn-tour" class="icon-btn" title="Interactive Guided Tour" aria-label="Take Tour" data-i18n-title="header.tooltip_tour">❓</button>
-      <button id="btn-quick-settings" class="icon-btn" title="Workstation Settings & Controls" aria-label="Settings" data-i18n-title="header.tooltip_settings">⚙️</button>
+      <button id="btn-tour" class="icon-btn" title="Interactive Guided Tour" aria-label="Take Tour" data-i18n-title="header.tooltip_tour">
+        <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+      </button>
+      <button id="btn-quick-settings" class="icon-btn" title="Workstation Settings & Controls" aria-label="Settings" data-i18n-title="header.tooltip_settings">
+        <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.604.852.997 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+      </button>
     </div>
   </header>
 
-  <!-- Slide-Over Quick Settings Sheet (Consolidated Workspace Controls) -->
-  <div id="sheet-quick-settings" class="modal-overlay" style="display:none; align-items: flex-start; justify-content: flex-end; padding: 0;">
+  <!-- Slide-Over Quick Settings Sheet (Clean, Compact & Fully Scrollable) -->
+  <div id="sheet-quick-settings" class="modal-overlay" style="display:none; align-items: stretch; justify-content: flex-end; padding: 0;">
     <div class="quick-settings-drawer">
       <div class="settings-drawer-header">
-        <div style="display:flex; align-items:center; gap:8px;">
-          <span style="font-size:18px;">⚙️</span>
+        <div style="display:flex; align-items:center; gap:10px;">
+          <div class="settings-header-icon" aria-hidden="true">
+            <img src="logos/company_logo_dark.png" alt="" class="brand-logo-dark" style="width:22px;height:22px;object-fit:contain;">
+            <img src="logos/company_logo_gold.png" alt="" class="brand-logo-gold" style="width:22px;height:22px;object-fit:contain;">
+          </div>
           <div>
-            <h3 style="font-size:15px; font-weight:800; margin:0;" data-i18n="settings.title">Workstation Settings</h3>
-            <small style="color:var(--text-secondary); font-size:11px;" data-i18n="settings.sub">Environment, Audio &amp; Legal Controls</small>
+            <h3 style="font-size:15px; font-weight:800; margin:0; line-height:1.2;" data-i18n="settings.title">Workstation Settings</h3>
+            <small style="color:var(--text-secondary); font-size:11px;" data-i18n="settings.sub">Appearance, Companion &amp; Compliance</small>
           </div>
         </div>
-        <button class="icon-btn" id="btn-close-settings" title="Close Settings">✕</button>
+        <button class="icon-btn" id="btn-close-settings" title="Close Settings" aria-label="Close Settings">✕</button>
       </div>
 
       <div class="settings-drawer-body">
+        <!-- Appearance & Theme Swatches -->
+        <div class="settings-group">
+          <div class="settings-group-head">
+            <label class="settings-group-title" data-i18n="settings.environment_title">Appearance &amp; Theme</label>
+            <span id="badge-holiday-season" class="badge badge-amber" style="display:none; font-size:9.5px;">🎄 Holiday</span>
+          </div>
+          <div class="theme-swatch-grid" id="theme-swatch-grid">
+            <button type="button" class="theme-swatch-card active" data-theme-val="theme-light" id="btn-theme">
+              <span class="swatch-dot" style="background:linear-gradient(135deg,#F7F6F2 50%,#D97706 50%);"></span>
+              <span class="swatch-meta"><strong>Warm Light</strong><small>Editorial</small></span>
+            </button>
+            <button type="button" class="theme-swatch-card" data-theme-val="default" id="btn-theme-obsidian">
+              <span class="swatch-dot" style="background:linear-gradient(135deg,#0A0B0E 50%,#F5C25B 50%);"></span>
+              <span class="swatch-meta"><strong>Obsidian</strong><small>Minimal Dark</small></span>
+            </button>
+            <button type="button" class="theme-swatch-card" data-theme-val="theme-mascot-amber" id="btn-theme-amber">
+              <span class="swatch-dot" style="background:linear-gradient(135deg,#0A101D 50%,#F59E0B 50%);"></span>
+              <span class="swatch-meta"><strong>Safety Amber</strong><small>Industrial</small></span>
+            </button>
+            <button type="button" class="theme-swatch-card" data-theme-val="theme-mascot-cyber" id="btn-theme-cyber">
+              <span class="swatch-dot" style="background:linear-gradient(135deg,#030A14 50%,#00F0FF 50%);"></span>
+              <span class="swatch-meta"><strong>Cyber Visor</strong><small>Optical HUD</small></span>
+            </button>
+            <button type="button" class="theme-swatch-card" data-theme-val="theme-outdoor" id="btn-outdoor">
+              <span class="swatch-dot" style="background:linear-gradient(135deg,#FFFFFF 50%,#000000 50%);"></span>
+              <span class="swatch-meta"><strong>Outdoor Dock</strong><small>High Contrast</small></span>
+            </button>
+            <button type="button" class="theme-swatch-card" data-theme-val="theme-secret-christmas" id="btn-theme-christmas" style="display:none;">
+              <span class="swatch-dot" style="background:linear-gradient(135deg,#0A241C 50%,#DC2626 50%);"></span>
+              <span class="swatch-meta"><strong>Winter Pine</strong><small>Dec Secret</small></span>
+            </button>
+          </div>
+          <!-- Hidden synced select preserved for keyboard/script compatibility -->
+          <select id="select-theme" class="form-control sr-only-select" aria-label="Active Live Theme" tabindex="-1">
+            <option value="theme-light" selected data-i18n="settings.theme_light_opt">Warm Editorial Light</option>
+            <option value="default" data-i18n="settings.theme_obsidian">Obsidian Dark</option>
+            <option value="theme-mascot-amber" data-i18n="settings.theme_mascot_amber_opt">Safety Amber</option>
+            <option value="theme-mascot-cyber" data-i18n="settings.theme_mascot_cyber_opt">Cyber Visor</option>
+            <option value="theme-outdoor" data-i18n="settings.theme_outdoor_opt">Outdoor High-Contrast</option>
+            <option value="theme-secret-christmas">Winter Pine &amp; Gold</option>
+          </select>
+        </div>
+
+        <!-- Chameleon Companion ("Chroma") -->
+        <div class="settings-group">
+          <div class="settings-group-head">
+            <label class="settings-group-title" data-i18n="settings.mascot_title">Chroma Mascot Companion</label>
+            <span id="badge-mascot-status" class="badge badge-emerald" style="font-size: 9.5px;">Roaming</span>
+          </div>
+          <div class="segmented-control" id="mascot-mode-switch" style="margin-bottom: 6px;">
+            <button type="button" class="segmented-item active" data-mascot-mode="roaming" id="btn-mascot-roaming">🦎 Free Roam</button>
+            <button type="button" class="segmented-item" data-mascot-mode="docked" id="btn-mascot-docked">📌 Header</button>
+            <button type="button" class="segmented-item" data-mascot-mode="off" id="btn-mascot-off">Off</button>
+          </div>
+          <div style="display: flex; gap: 10px; align-items: center;">
+            <div class="mascot-preview-frame" title="Live Companion Preview">
+              <canvas id="canvas-mascot-preview" width="44" height="44" style="width: 44px; height: 44px;"></canvas>
+            </div>
+            <div style="flex: 1; min-width: 0;">
+              <select id="select-mascot-style" class="form-control settings-select" title="Select Header Mascot Persona" aria-label="Mascot Persona">
+                <option value="chameleon_chroma" selected>🦎 Chroma Chameleon (Cyber Barcode)</option>
+                <option value="marky_scanner" data-i18n="settings.mascot_opt_marky">🤖 Marky Bot (Cybernetic)</option>
+                <option value="cyber_reticle" data-i18n="settings.mascot_opt_reticle">🎯 Optical Reticle HUD</option>
+                <option value="minimal_pulse" data-i18n="settings.mascot_opt_pulse">💡 Cleanroom Status LED</option>
+                <option value="specialist_avatar" data-i18n="settings.mascot_opt_specialist">👷 Packaging Specialist</option>
+                <option value="mascot_off" data-i18n="settings.mascot_opt_off">🚫 Disabled</option>
+              </select>
+            </div>
+          </div>
+        </div>
+
+        <!-- Audio & Haptics Toggle -->
+        <div class="settings-group">
+          <label class="settings-group-title">Audio &amp; Feedback</label>
+          <button type="button" id="btn-sound" class="settings-toggle-row">
+            <div style="display:flex; align-items:center; gap:10px;">
+              <span id="sound-icon" style="font-size:16px;">🔊</span>
+              <div>
+                <div style="font-size:13px; font-weight:700;" data-i18n="settings.audio_toggle">Tactile Audio Feedback</div>
+                <small style="color:var(--text-secondary); font-size:11px;">Shutter chimes, scan lock &amp; haptics</small>
+              </div>
+            </div>
+            <span id="sound-state-pill" class="toggle-pill on">ON</span>
+          </button>
+        </div>
+
         <!-- Language Selector -->
         <div class="settings-group">
-          <label class="settings-group-title" data-i18n="settings.language_label">Display Language (i18n)</label>
-          <select id="select-language" class="form-control" style="width: 100%; padding: 8px 10px; font-size: 13px; background: var(--bg-card); color: var(--text-primary); border: 1px solid var(--border-color); border-radius: 6px;" title="Select Display Language" aria-label="Language">
+          <label class="settings-group-title" for="select-language" data-i18n="settings.language_label">Display Language (i18n)</label>
+          <select id="select-language" class="form-control settings-select" title="Select Display Language" aria-label="Language">
             <option value="en-US">🇺🇸 English (United States)</option>
             <option value="hi-IN">🇮🇳 हिन्दी (Hindi)</option>
             <option value="es-ES">🇪🇸 Español (España)</option>
@@ -70,74 +163,21 @@
           </select>
         </div>
 
-        <!-- Mascot Persona & Interactive Companion -->
-        <div class="settings-group">
-          <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
-            <label class="settings-group-title" style="margin: 0;" data-i18n="settings.mascot_title">Header Mascot &amp; Companion</label>
-            <span id="badge-mascot-status" class="badge badge-cyan" style="font-size: 10px; padding: 2px 6px;" data-i18n="settings.mascot_status_active">Active</span>
-          </div>
-          <p style="font-size: 11px; color: var(--text-secondary); margin: 0 0 10px 0; line-height: 1.4;" data-i18n="settings.mascot_desc">
-            Choose your real-time vector assistant persona displayed in the header.
-          </p>
-          <div style="display: flex; gap: 10px; align-items: center;">
-            <div style="width: 44px; height: 44px; border-radius: 8px; border: 1px solid var(--border-color); background: rgba(0,0,0,0.3); display: flex; align-items: center; justify-content: center; flex-shrink: 0;" title="Live Mascot Preview">
-              <canvas id="canvas-mascot-preview" width="38" height="38" style="width: 38px; height: 38px;"></canvas>
-            </div>
-            <div style="flex: 1;">
-              <select id="select-mascot-style" class="form-control" style="width: 100%; padding: 8px 10px; font-size: 12px; background: var(--bg-card); color: var(--text-primary); border: 1px solid var(--border-color); border-radius: 6px;" title="Select Mascot Persona" aria-label="Mascot Persona">
-                <option value="marky_scanner" data-i18n="settings.mascot_opt_marky">🤖 Marky Bot (Cybernetic Assistant)</option>
-                <option value="cyber_reticle" data-i18n="settings.mascot_opt_reticle">🎯 Optical Reticle HUD</option>
-                <option value="minimal_pulse" data-i18n="settings.mascot_opt_pulse">💡 Cleanroom Status LED</option>
-                <option value="specialist_avatar" data-i18n="settings.mascot_opt_specialist">👷 Packaging Specialist</option>
-                <option value="mascot_off" data-i18n="settings.mascot_opt_off">🚫 Disabled (Minimalist)</option>
-              </select>
-            </div>
-          </div>
-        </div>
-
-        <!-- Environment & Themes -->
-        <div class="settings-group">
-          <label class="settings-group-title" data-i18n="settings.environment_title">Environment &amp; Audio</label>
-          <div style="margin-bottom: 8px;">
-            <select id="select-theme" class="form-control" style="width: 100%; padding: 8px 10px; font-size: 13px; background: var(--bg-card); color: var(--text-primary); border: 1px solid var(--border-color); border-radius: 6px;" title="Active Live Theme">
-              <option value="default" data-i18n="settings.theme_obsidian">🌌 Industrial Obsidian (Standard Dark)</option>
-              <option value="theme-mascot-amber" data-i18n="settings.theme_mascot_amber_opt">🦺 Mascot Safety Amber (Engineer Hardhat)</option>
-              <option value="theme-mascot-cyber" data-i18n="settings.theme_mascot_cyber_opt">🥽 Mascot Cyber Visor (Holographic HUD)</option>
-              <option value="theme-light" data-i18n="settings.theme_light_opt">🌓 Clean Room (Light Mode)</option>
-              <option value="theme-outdoor" data-i18n="settings.theme_outdoor_opt">☀️ High-Contrast Dock (Outdoor)</option>
-            </select>
-          </div>
-          <div style="display: flex; flex-direction: column; gap: 8px;">
-            <button id="btn-theme-amber" class="btn btn-secondary settings-action-btn" title="Switch to Mascot Safety Amber Theme">
-              <span>🦺</span> <span data-i18n="settings.theme_mascot_amber">Mascot Safety Amber</span>
-            </button>
-            <button id="btn-theme-cyber" class="btn btn-secondary settings-action-btn" title="Switch to Mascot Cyber Visor Theme">
-              <span>🥽</span> <span data-i18n="settings.theme_mascot_cyber">Mascot Cyber Visor</span>
-            </button>
-            <button id="btn-theme" class="btn btn-secondary settings-action-btn">
-              <span>🌓</span> <span data-i18n="settings.theme_toggle">Clean Room Theme (Light / Dark)</span>
-            </button>
-            <button id="btn-outdoor" class="btn btn-secondary settings-action-btn">
-              <span>☀️</span> <span data-i18n="settings.outdoor_toggle">Outdoor High-Contrast Dock Mode</span>
-            </button>
-            <button id="btn-sound" class="btn btn-secondary settings-action-btn">
-              <span id="sound-icon">🔊</span> <span data-i18n="settings.audio_toggle">Tactile Audio Feedback</span>
-            </button>
-          </div>
-        </div>
-
-        <!-- Compliance & Diagnostics -->
+        <!-- System & Regulatory -->
         <div class="settings-group">
           <label class="settings-group-title" data-i18n="settings.regulatory_title">System &amp; Regulatory</label>
-          <div style="display: flex; flex-direction: column; gap: 8px;">
-            <button id="btn-licensing" class="btn btn-secondary settings-action-btn">
-              <span>👑</span> <span data-i18n="settings.btn_licensing">Commercial Licensing &amp; Editions</span>
+          <div class="settings-link-list">
+            <button type="button" id="btn-licensing" class="settings-list-item">
+              <span>Commercial Licensing &amp; Editions</span>
+              <span class="settings-chevron">›</span>
             </button>
-            <button id="btn-diagnostics" class="btn btn-secondary settings-action-btn">
-              <span>🛠️</span> <span data-i18n="settings.btn_diagnostics">Export System Diagnostics</span>
+            <button type="button" id="btn-diagnostics" class="settings-list-item">
+              <span>Export System Diagnostics</span>
+              <span class="settings-chevron">›</span>
             </button>
-            <button id="btn-legal" class="btn btn-secondary settings-action-btn">
-              <span>⚖️</span> <span data-i18n="settings.btn_legal">GS1 &amp; FDA Part 11 Disclaimers</span>
+            <button type="button" id="btn-legal" class="settings-list-item">
+              <span>GS1 &amp; FDA Part 11 Disclaimers</span>
+              <span class="settings-chevron">›</span>
             </button>
           </div>
         </div>
@@ -193,41 +233,68 @@
       </div>
 
       <!-- Fused Live Dual-Code Packaging Proof & Real-time Clearance Hub -->
-      <div class="card" style="margin-bottom: 14px;">
+      <div class="card hero-proof-card" style="margin-bottom: 14px;">
         <div class="card-title">
           <div class="card-title-text">
             <span data-i18n="synth.proof_title">Dual-Code Packaging Proof</span>
             <span class="card-title-sub" data-i18n="synth.proof_sub">Legacy POS &amp; Sunrise 2027</span>
           </div>
-          <button type="button" id="tab1-clearance-pill" class="badge badge-emerald" style="cursor: pointer; border: none; font-size: 11px; padding: 4px 10px;" title="Click to open 50mm Die-Line Inspector" data-i18n-title="clearance.inspector_title"><span id="tab1-clearance-text">⚡ 52.4 mm (<span data-i18n="meter.pass">PASS: ≥ 50mm</span>)</span></button>
+          <button type="button" id="tab1-clearance-pill" class="badge badge-emerald" style="cursor: pointer; border: none; font-size: 11px; padding: 4px 10px;" title="Click to open 50mm Die-Line Inspector" data-i18n-title="clearance.inspector_title"><span id="tab1-clearance-text">✓ 59.4 mm (<span data-i18n="meter.pass">PASS: ≥ 50mm</span>)</span></button>
         </div>
 
         <div class="fused-proof-box">
           <div class="fused-proof-pane">
-            <small style="color:var(--text-secondary); font-weight:700; font-size:10px; margin-bottom:6px; text-transform:uppercase;"><span data-i18n="synth.proof_1d_title">1D POS Barcode</span> (<span id="barcode-type-badge">UPC-A</span>)</small>
             <canvas id="canvas-1d"></canvas>
+            <small class="proof-code-label"><span class="proof-chip">1D</span> <span id="barcode-type-badge">UPC-A</span></small>
           </div>
-          <div class="fused-proof-divider">
-            <span style="font-size:10.5px; font-weight:800; color:var(--cyan); white-space:nowrap;">↔ 50mm ↔</span>
-            <div class="fused-proof-divider-line"></div>
-          </div>
+          <button type="button" class="fused-proof-divider" id="btn-proof-caliper" title="Open 50mm Die-Line Inspector">
+            <span class="caliper-cap"></span>
+            <span class="caliper-line"></span>
+            <span class="caliper-badge" id="proof-caliper-badge">59.4mm<br><small>Verified</small></span>
+            <span class="caliper-line"></span>
+            <span class="caliper-cap"></span>
+          </button>
           <div class="fused-proof-pane">
-            <small style="color:var(--text-secondary); font-weight:700; font-size:10px; margin-bottom:6px; text-transform:uppercase;"><span data-i18n="synth.proof_2d_title">2D GS1 Matrix</span> (<span id="badge-2d-standard">ISO/IEC 18004</span>)</small>
             <canvas id="canvas-2d"></canvas>
+            <small class="proof-code-label"><span class="proof-chip">2D</span> <span id="badge-2d-standard">GS1 QR</span></small>
           </div>
         </div>
 
-        <div class="tool-bar" style="margin-top: 10px;">
-          <button class="btn btn-primary btn-sm" id="btn-tab1-prepress-bundle" data-i18n="synth.btn_master_bundle">🚀 Master Bundle</button>
-          <button class="btn btn-secondary btn-sm" id="btn-1d-svg" data-i18n="synth.btn_1d_svg">💾 1D SVG</button>
-          <button class="btn btn-secondary btn-sm" id="btn-1d-png" data-i18n="synth.btn_1d_png">🖼️ 1D PNG</button>
-          <button class="btn btn-emerald btn-sm" id="btn-2d-svg" data-i18n="synth.btn_2d_svg">💾 2D SVG</button>
-          <button class="btn btn-secondary btn-sm" id="btn-2d-png" data-i18n="synth.btn_2d_png">🖼️ 2D PNG</button>
-          <button class="btn btn-secondary btn-sm" id="btn-2d-copy" data-i18n="synth.btn_2d_copy">📋 Copy URI</button>
-          <button class="btn btn-primary btn-sm" id="btn-gs1-conformance" data-i18n="synth.btn_gs1_audit">✓ GS1 Audit</button>
-          <button class="btn btn-secondary btn-sm" id="btn-export-pim" data-i18n="synth.btn_pim">📦 PIM</button>
+        <!-- Fused Editorial Summary Tiles (GS1 Audit + PIM / FSMA) -->
+        <div class="proof-summary-grid">
+          <button type="button" class="proof-summary-tile" id="btn-gs1-conformance">
+            <div class="proof-tile-top">
+              <span class="proof-tile-icon tile-amber" aria-hidden="true">✓</span>
+              <span class="proof-tile-badge" id="tile-gs1-status">Audit</span>
+            </div>
+            <div class="proof-tile-title" data-i18n="synth.btn_gs1_audit">GS1 Audit</div>
+            <div class="proof-tile-sub">ISO/IEC &amp; Sunrise 2027 check</div>
+          </button>
+          <button type="button" class="proof-summary-tile" id="btn-export-pim">
+            <div class="proof-tile-top">
+              <span class="proof-tile-icon tile-slate" aria-hidden="true">
+                <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><polyline points="3.27 6.96 12 12.01 20.73 6.96"/><line x1="12" y1="22.08" x2="12" y2="12"/></svg>
+              </span>
+              <span class="proof-tile-badge">JSON</span>
+            </div>
+            <div class="proof-tile-title" data-i18n="synth.btn_pim">PIM Spec Export</div>
+            <div class="proof-tile-bar"><span style="width:74%;"></span></div>
+          </button>
         </div>
-        <div id="gs1-conformance-result" style="display:none; margin-top: 8px; padding: 8px; border-radius: 6px; font-size: 11px; font-family: var(--font-mono); background: var(--bg-secondary); border: 1px solid var(--border-color);"></div>
+
+        <!-- Clean Segmented Quick Export Bar -->
+        <div class="proof-export-strip">
+          <button type="button" class="proof-seg-btn" id="btn-1d-svg" data-i18n="synth.btn_1d_svg">1D SVG</button>
+          <button type="button" class="proof-seg-btn" id="btn-1d-png" data-i18n="synth.btn_1d_png">1D PNG</button>
+          <button type="button" class="proof-seg-btn" id="btn-2d-svg" data-i18n="synth.btn_2d_svg">2D SVG</button>
+          <button type="button" class="proof-seg-btn" id="btn-2d-png" data-i18n="synth.btn_2d_png">2D PNG</button>
+          <button type="button" class="proof-seg-btn" id="btn-2d-copy" data-i18n="synth.btn_2d_copy">Copy URI</button>
+        </div>
+
+        <!-- Bold Full-Width Hero CTA -->
+        <button type="button" class="btn btn-hero-cta" id="btn-tab1-prepress-bundle" data-i18n="synth.btn_master_bundle">Export Master Bundle</button>
+
+        <div id="gs1-conformance-result" style="display:none; margin-top: 10px; padding: 10px; border-radius: 10px; font-size: 11px; font-family: var(--font-mono); background: var(--bg-secondary); border: 1px solid var(--border-color);"></div>
       </div>
 
       <!-- Master Product & Payload Specifications Console -->
@@ -391,7 +458,6 @@
             Country / MO: <strong style="color: var(--cyan);">United States &amp; Canada (GS1 US)</strong> | Checksum (Modulo 10): <strong style="color: var(--emerald);">VALID (Check Digit 1)</strong> | Status: Verified Local Registry
           </div>
         </div>
-      </div>
     </section>
 
     <!-- TAB 2: 50MM DIE-LINE INSPECTOR -->
@@ -1045,30 +1111,42 @@
 
   </main>
 
-  <!-- Fixed Mobile Bottom Navigation Bar (Sticky Native App Experience) -->
+  <!-- Fixed Mobile Bottom Navigation Bar (Clean Monochrome Vector Icons) -->
   <nav class="bottom-nav" id="bottom-nav">
     <button class="bottom-nav-item active" data-tab="tab-synth" title="1D/2D Barcode Generator">
-      <span class="bottom-nav-icon">📐</span>
+      <span class="bottom-nav-icon" aria-hidden="true">
+        <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><path d="M14 14h3v3h-3zM19 19h2v2h-2zM14 20h2"/></svg>
+      </span>
       <span class="bottom-nav-label" data-i18n="nav.synth">Synth</span>
     </button>
     <button class="bottom-nav-item" data-tab="tab-clearance" title="50mm Die-Line Clearance">
-      <span class="bottom-nav-icon">📏</span>
+      <span class="bottom-nav-icon" aria-hidden="true">
+        <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M21 6H3a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h18a1 1 0 0 0 1-1V7a1 1 0 0 0-1-1z"/><path d="M6 6v4M10 6v2.5M14 6v4M18 6v2.5"/></svg>
+      </span>
       <span class="bottom-nav-label" data-i18n="nav.clearance">50mm</span>
     </button>
     <button class="bottom-nav-item" data-tab="tab-resolver" title="Zero-SaaS Dynamic Resolver">
-      <span class="bottom-nav-icon">🔀</span>
+      <span class="bottom-nav-icon" aria-hidden="true">
+        <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 3 21 3 21 8"/><line x1="4" y1="20" x2="21" y2="3"/><polyline points="21 16 21 21 16 21"/><line x1="15" y1="15" x2="21" y2="21"/><line x1="4" y1="4" x2="9" y2="9"/></svg>
+      </span>
       <span class="bottom-nav-label" data-i18n="nav.resolver">Resolver</span>
     </button>
     <button class="bottom-nav-item" data-tab="tab-scanner" title="Optical Scanner & Dewarp">
-      <span class="bottom-nav-icon">📷</span>
+      <span class="bottom-nav-icon" aria-hidden="true">
+        <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7V5a2 2 0 0 1 2-2h2"/><path d="M16 3h2a2 2 0 0 1 2 2v2"/><path d="M20 17v2a2 2 0 0 1-2 2h-2"/><path d="M8 21H6a2 2 0 0 1-2-2v-2"/><line x1="7" y1="12" x2="17" y2="12"/></svg>
+      </span>
       <span class="bottom-nav-label" data-i18n="nav.scanner">Scanner</span>
     </button>
     <button class="bottom-nav-item" data-tab="tab-fsma" title="FSMA 204 Food Traceability">
-      <span class="bottom-nav-icon">📜</span>
+      <span class="bottom-nav-icon" aria-hidden="true">
+        <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><polyline points="9 12 11 14 15 10"/></svg>
+      </span>
       <span class="bottom-nav-label" data-i18n="nav.fsma">FSMA 204</span>
     </button>
     <button class="bottom-nav-item" data-tab="tab-exports" title="Prepress Export Center">
-      <span class="bottom-nav-icon">💾</span>
+      <span class="bottom-nav-icon" aria-hidden="true">
+        <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+      </span>
       <span class="bottom-nav-label" data-i18n="nav.exports">Exports</span>
     </button>
   </nav>
@@ -1218,18 +1296,16 @@
   <script src="js/zpl_generator.js"></script>
   <script src="js/iso_verifier.js"></script>
 
-  <!-- Feature Presentation Layer (Gestures, Presets, Layout) -->
+  <!-- Feature Presentation Layer (Gestures, Presets, Layout, Chameleon Mascot) -->
   <script src="js/features/touch_gestures.js"></script>
   <script src="js/features/ui_layout.js"></script>
   <script src="js/features/preset_loaders.js"></script>
+  <script src="js/features/chameleon_mascot.js"></script>
 
   <!-- Dynamic Localization Engine -->
   <script src="js/i18n.js"></script>
 
-  <!-- Optional Official Rive WebAssembly Runtime (Loads online, seamless fallback if offline) -->
-  <script src="https://unpkg.com/@rive-app/canvas@2.24.0" async defer onerror="console.info('Rive WASM CDN offline: DualMark Studio procedural vector engine active.')"></script>
-
-  <!-- Interactive Rive Animation Engine -->
+  <!-- Interactive Air-Gapped Vector Animation Engine -->
   <script src="js/rive_integration.js"></script>
 
   <script src="js/app.js"></script>

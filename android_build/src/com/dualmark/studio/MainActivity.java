@@ -66,9 +66,10 @@ import com.dualmark.studio.billing.BillingManagerContract;
 
 public class MainActivity extends Activity {
     private static final String TAG = "DUALMARK_STUDIO";
-    private static final int BACKGROUND_COLOR = 0xFF0A0F1D;
+    private static final int BACKGROUND_COLOR = 0xFFF7F6F2;
     private FrameLayout rootLayout;
     private WebView webView;
+    private DualMarkBridge activeBridge;
     private ValueCallback<Uri[]> filePathCallback;
     private BroadcastReceiver enterpriseScannerReceiver;
     private static final int FILE_CHOOSER_REQUEST_CODE = 3001;
@@ -79,28 +80,61 @@ public class MainActivity extends Activity {
     private boolean isBleScanning = false;
     private final java.util.List<org.json.JSONObject> discoveredBleDevices = new java.util.ArrayList<>();
 
+    private static String jsQuote(String value) {
+        return org.json.JSONObject.quote(value != null ? value : "");
+    }
+
+    private static String sanitizeFilename(String filename, String fallback) {
+        String raw = (filename != null && !filename.trim().isEmpty()) ? filename.trim() : fallback;
+        String base = new File(raw).getName();
+        String cleaned = base.replaceAll("[^a-zA-Z0-9._ -]", "_").replaceAll("^\\.+", "");
+        return cleaned.isEmpty() ? fallback : cleaned;
+    }
+
+    private boolean isDebugOrTestHost() {
+        boolean debuggable = (getApplicationInfo().flags & android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0;
+        String fp = Build.FINGERPRINT != null ? Build.FINGERPRINT.toLowerCase(java.util.Locale.US) : "";
+        String model = Build.MODEL != null ? Build.MODEL.toLowerCase(java.util.Locale.US) : "";
+        return debuggable || fp.contains("cheets") || fp.contains("generic") || fp.contains("emulator") || model.contains("emulator") || model.contains("cheets");
+    }
+
+    private void applyNativeSystemBarTheme(int colorInt, boolean darkStatusIcons) {
+        try {
+            getWindow().setBackgroundDrawable(new ColorDrawable(colorInt));
+            if (rootLayout != null) rootLayout.setBackgroundColor(colorInt);
+            if (webView != null) webView.setBackgroundColor(colorInt);
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
+                getWindow().setStatusBarColor(colorInt);
+                getWindow().setNavigationBarColor(colorInt);
+            }
+            int flags = View.SYSTEM_UI_FLAG_LAYOUT_STABLE | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN;
+            if (darkStatusIcons) {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                    flags |= View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR;
+                }
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                    flags |= View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR;
+                }
+            }
+            getWindow().getDecorView().setSystemUiVisibility(flags);
+        } catch (Exception ignored) {}
+    }
+
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         sqliteHelper = new DualMarkSqliteHelper(this);
 
-        // Crash prevention
+        // Preserve prior handler while logging uncaught exceptions cleanly
+        final Thread.UncaughtExceptionHandler previousHandler = Thread.getDefaultUncaughtExceptionHandler();
         Thread.setDefaultUncaughtExceptionHandler((thread, throwable) -> {
             Log.e(TAG, "Uncaught exception in " + thread.getName(), throwable);
-            finishAffinity();
+            if (previousHandler != null) {
+                previousHandler.uncaughtException(thread, throwable);
+            }
         });
 
-        // Dark window background and status/nav bars
-        getWindow().setBackgroundDrawable(new ColorDrawable(BACKGROUND_COLOR));
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
-            getWindow().setStatusBarColor(BACKGROUND_COLOR);
-            getWindow().setNavigationBarColor(BACKGROUND_COLOR);
-        }
-
-        // Immersive UI
-        getWindow().getDecorView().setSystemUiVisibility(
-            View.SYSTEM_UI_FLAG_LAYOUT_STABLE | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
-        );
+        applyNativeSystemBarTheme(BACKGROUND_COLOR, true);
 
         rootLayout = new FrameLayout(this);
         rootLayout.setBackgroundColor(BACKGROUND_COLOR);
@@ -145,7 +179,7 @@ public class MainActivity extends Activity {
 
     private void configureWebView() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.KITKAT) {
-            WebView.setWebContentsDebuggingEnabled(true);
+            WebView.setWebContentsDebuggingEnabled(isDebugOrTestHost());
         }
         WebSettings settings = webView.getSettings();
         settings.setJavaScriptEnabled(true);
@@ -163,6 +197,7 @@ public class MainActivity extends Activity {
 
         webView.setLayerType(View.LAYER_TYPE_HARDWARE, null);
         DualMarkBridge bridge = new DualMarkBridge();
+        activeBridge = bridge;
         webView.addJavascriptInterface(bridge, "DualMarkBridge");
         webView.addJavascriptInterface(bridge, "Android");
 
@@ -300,6 +335,16 @@ public class MainActivity extends Activity {
         }
 
         @JavascriptInterface
+        public void setSystemBarTheme(final String bgHex, final boolean darkStatusIcons) {
+            runOnUiThread(() -> {
+                try {
+                    int color = android.graphics.Color.parseColor(bgHex != null ? bgHex : "#F7F6F2");
+                    applyNativeSystemBarTheme(color, darkStatusIcons);
+                } catch (Exception ignored) {}
+            });
+        }
+
+        @JavascriptInterface
         public void showToast(final String msg) {
             runOnUiThread(() -> Toast.makeText(MainActivity.this, msg, Toast.LENGTH_SHORT).show());
         }
@@ -346,7 +391,7 @@ public class MainActivity extends Activity {
         public boolean savePdfToStorage(final String base64Data, final String filename) {
             try {
                 byte[] bytes = Base64.decode(base64Data, Base64.DEFAULT);
-                String safeName = (filename != null && !filename.isEmpty()) ? filename : "FSMA_Dossier.pdf";
+                String safeName = sanitizeFilename(filename, "FSMA_Dossier.pdf");
 
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                     android.content.ContentValues values = new android.content.ContentValues();
@@ -611,16 +656,18 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public boolean printRawTcpSocket(final String host, final int port, final String zplData) {
             new Thread(() -> {
+                Socket socket = null;
+                OutputStream os = null;
                 try {
                     String targetHost = (host != null && !host.trim().isEmpty()) ? host.trim() : "192.168.1.100";
                     int targetPort = (port > 0 && port < 65536) ? port : 9100;
-                    Socket socket = new Socket();
+                    socket = new Socket();
                     socket.setKeepAlive(true);
                     socket.setTcpNoDelay(true);
                     socket.connect(new InetSocketAddress(targetHost, targetPort), 4000);
                     socket.setSoTimeout(3000);
-                    OutputStream os = socket.getOutputStream();
-                    os.write(zplData.getBytes("UTF-8"));
+                    os = socket.getOutputStream();
+                    os.write((zplData != null ? zplData : "").getBytes("UTF-8"));
                     os.flush();
 
                     // Query Bi-Directional Host Status (~HS)
@@ -640,9 +687,6 @@ public class MainActivity extends Activity {
                     }
                     notifyPrinterStatus(status);
 
-                    os.close();
-                    socket.close();
-
                     final String finalMsg = (status.optBoolean("paperOut", false) ? "⚠ Paper Out! " : "") +
                                             (status.optBoolean("headOpen", false) ? "⚠ Head Open! " : "") +
                                             "✓ ZPL Dispatched to " + targetHost + ":" + targetPort;
@@ -650,6 +694,9 @@ public class MainActivity extends Activity {
                 } catch (Exception e) {
                     Log.e(TAG, "TCP Socket print failed", e);
                     runOnUiThread(() -> Toast.makeText(MainActivity.this, "⚠ Network Printer Unreachable: " + e.getMessage(), Toast.LENGTH_LONG).show());
+                } finally {
+                    try { if (os != null) os.close(); } catch (Exception ignored) {}
+                    try { if (socket != null) socket.close(); } catch (Exception ignored) {}
                 }
             }).start();
             return true;
@@ -658,6 +705,8 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public boolean printRawBluetoothSpp(final String macAddress, final String zplData) {
             new Thread(() -> {
+                BluetoothSocket socket = null;
+                OutputStream os = null;
                 try {
                     BluetoothAdapter adapter = BluetoothAdapter.getDefaultAdapter();
                     if (adapter == null || !adapter.isEnabled()) {
@@ -670,10 +719,10 @@ public class MainActivity extends Activity {
                     }
                     BluetoothDevice device = adapter.getRemoteDevice(macAddress.trim().toUpperCase());
                     UUID sppUuid = UUID.fromString("00001101-0000-1000-8000-00805F9B34FB"); // Standard Serial Port Profile (SPP)
-                    BluetoothSocket socket = device.createRfcommSocketToServiceRecord(sppUuid);
+                    socket = device.createRfcommSocketToServiceRecord(sppUuid);
                     socket.connect();
-                    OutputStream os = socket.getOutputStream();
-                    os.write(zplData.getBytes("UTF-8"));
+                    os = socket.getOutputStream();
+                    os.write((zplData != null ? zplData : "").getBytes("UTF-8"));
                     os.flush();
 
                     // Query Bi-Directional Host Status (~HS)
@@ -693,9 +742,6 @@ public class MainActivity extends Activity {
                     }
                     notifyPrinterStatus(status);
 
-                    os.close();
-                    socket.close();
-
                     final String finalMsg = (status.optBoolean("paperOut", false) ? "⚠ Paper Out! " : "") +
                                             (status.optBoolean("headOpen", false) ? "⚠ Head Open! " : "") +
                                             "✓ Sent ZPL to Bluetooth Printer: " + macAddress;
@@ -703,6 +749,9 @@ public class MainActivity extends Activity {
                 } catch (Exception e) {
                     Log.e(TAG, "Bluetooth SPP print error", e);
                     runOnUiThread(() -> Toast.makeText(MainActivity.this, "⚠ Bluetooth Print Failed: " + e.getMessage(), Toast.LENGTH_LONG).show());
+                } finally {
+                    try { if (os != null) os.close(); } catch (Exception ignored) {}
+                    try { if (socket != null) socket.close(); } catch (Exception ignored) {}
                 }
             }).start();
             return true;
@@ -743,7 +792,7 @@ public class MainActivity extends Activity {
 
         public boolean saveBytesToStorage(final byte[] bytes, final String filename, final String mimeType) {
             try {
-                String safeName = (filename != null && !filename.isEmpty()) ? filename : "DualMark_Export.bin";
+                String safeName = sanitizeFilename(filename, "DualMark_Export.bin");
                 String safeMime = (mimeType != null && !mimeType.isEmpty()) ? mimeType : "application/octet-stream";
                 String lower = safeName.toLowerCase(java.util.Locale.ROOT);
                 if (lower.endsWith(".zpl") || lower.endsWith(".sql")) {
@@ -1132,11 +1181,13 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public boolean pollZebraPrinterStatus(final String host, final int port) {
             new Thread(() -> {
+                Socket socket = null;
+                OutputStream os = null;
                 try {
-                    Socket socket = new Socket();
+                    socket = new Socket();
                     socket.connect(new InetSocketAddress(host, port), 3000);
                     socket.setSoTimeout(3000);
-                    OutputStream os = socket.getOutputStream();
+                    os = socket.getOutputStream();
                     os.write("~HS\r\n".getBytes("UTF-8"));
                     os.flush();
                     InputStream is = socket.getInputStream();
@@ -1145,8 +1196,6 @@ public class MainActivity extends Activity {
                     String resp = (r > 0) ? new String(buf, 0, r, "UTF-8") : "";
                     org.json.JSONObject st = parseZebraHostStatus(resp);
                     notifyPrinterStatus(st);
-                    os.close();
-                    socket.close();
                 } catch (Exception e) {
                     try {
                         org.json.JSONObject err = new org.json.JSONObject();
@@ -1154,6 +1203,9 @@ public class MainActivity extends Activity {
                         err.put("error", e.getMessage());
                         notifyPrinterStatus(err);
                     } catch (Exception ignored) {}
+                } finally {
+                    try { if (os != null) os.close(); } catch (Exception ignored) {}
+                    try { if (socket != null) socket.close(); } catch (Exception ignored) {}
                 }
             }).start();
             return true;
@@ -1237,11 +1289,14 @@ public class MainActivity extends Activity {
                     }
                     if (!exists) discoveredBleDevices.add(obj);
                 }
-                if (webView != null) {
-                    runOnUiThread(() -> {
-                        webView.evaluateJavascript("if (window.onBleDeviceFound) window.onBleDeviceFound('" + addr + "', '" + (name != null ? name : "BLE Printer") + "', " + rssi + ");", null);
-                    });
-                }
+                final String safeAddrJs = jsQuote(addr);
+                final String safeNameJs = jsQuote(name != null ? name : "BLE Printer");
+                runOnUiThread(() -> {
+                    final WebView wv = webView;
+                    if (wv != null) {
+                        wv.evaluateJavascript("if (window.onBleDeviceFound) window.onBleDeviceFound(" + safeAddrJs + ", " + safeNameJs + ", " + rssi + ");", null);
+                    }
+                });
             } catch (Exception ignored) {}
         }
     };
@@ -1256,9 +1311,12 @@ public class MainActivity extends Activity {
                 gatt.discoverServices();
             } else if (newState == BluetoothProfile.STATE_DISCONNECTED) {
                 bleWriteCharacteristic = null;
-                if (webView != null) {
-                    runOnUiThread(() -> webView.evaluateJavascript("if (window.onBleDisconnected) window.onBleDisconnected();", null));
-                }
+                runOnUiThread(() -> {
+                    final WebView wv = webView;
+                    if (wv != null) {
+                        wv.evaluateJavascript("if (window.onBleDisconnected) window.onBleDisconnected();", null);
+                    }
+                });
             }
         }
 
@@ -1270,9 +1328,13 @@ public class MainActivity extends Activity {
                         int props = ch.getProperties();
                         if ((props & (BluetoothGattCharacteristic.PROPERTY_WRITE | BluetoothGattCharacteristic.PROPERTY_WRITE_NO_RESPONSE)) != 0) {
                             bleWriteCharacteristic = ch;
-                            if (webView != null) {
-                                runOnUiThread(() -> webView.evaluateJavascript("if (window.onBleConnected) window.onBleConnected('" + gatt.getDevice().getAddress() + "');", null));
-                            }
+                            final String devAddrJs = jsQuote(gatt.getDevice() != null ? gatt.getDevice().getAddress() : "");
+                            runOnUiThread(() -> {
+                                final WebView wv = webView;
+                                if (wv != null) {
+                                    wv.evaluateJavascript("if (window.onBleConnected) window.onBleConnected(" + devAddrJs + ");", null);
+                                }
+                            });
                             return;
                         }
                     }
@@ -1303,11 +1365,14 @@ public class MainActivity extends Activity {
                     barcode = intent.getStringExtra("scanner_data");
                 }
 
-                if (barcode != null && !barcode.isEmpty() && webView != null) {
-                    final String cleanBarcode = barcode.replace("'", "\\'").replace("\n", "");
-                    final String cleanSymbology = (symbology != null ? symbology.replace("'", "\\'") : "AUTO");
+                if (barcode != null && !barcode.isEmpty()) {
+                    final String safeBarcodeJs = jsQuote(barcode);
+                    final String safeSymbologyJs = jsQuote(symbology != null ? symbology : "AUTO");
                     runOnUiThread(() -> {
-                        webView.evaluateJavascript("if (window.onEnterpriseBarcodeScan) window.onEnterpriseBarcodeScan('" + cleanBarcode + "', '" + cleanSymbology + "');", null);
+                        final WebView wv = webView;
+                        if (wv != null) {
+                            wv.evaluateJavascript("if (window.onEnterpriseBarcodeScan) window.onEnterpriseBarcodeScan(" + safeBarcodeJs + ", " + safeSymbologyJs + ");", null);
+                        }
                     });
                 }
             }
@@ -1359,7 +1424,10 @@ public class MainActivity extends Activity {
             }
             final boolean granted = allGranted;
             runOnUiThread(() -> {
-                webView.evaluateJavascript("if (window.onNativePermissionsResult) window.onNativePermissionsResult(" + granted + ");", null);
+                final WebView wv = webView;
+                if (wv != null) {
+                    wv.evaluateJavascript("if (window.onNativePermissionsResult) window.onNativePermissionsResult(" + granted + ");", null);
+                }
             });
         }
     }
@@ -1437,6 +1505,16 @@ public class MainActivity extends Activity {
         if (enterpriseScannerReceiver != null) {
             try { unregisterReceiver(enterpriseScannerReceiver); } catch (Exception ignored) {}
             enterpriseScannerReceiver = null;
+        }
+        if (activeBridge != null) {
+            try { if (isBleScanning) activeBridge.stopBleScan(); } catch (Exception ignored) {}
+            try { if (activeBridge.isTorchOn()) activeBridge.setTorchMode(false); } catch (Exception ignored) {}
+            try { activeBridge.disconnectBleDevice(); } catch (Exception ignored) {}
+            activeBridge = null;
+        }
+        if (sqliteHelper != null) {
+            try { sqliteHelper.close(); } catch (Exception ignored) {}
+            sqliteHelper = null;
         }
         if (webView != null) {
             try {

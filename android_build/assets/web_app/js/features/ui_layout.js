@@ -62,7 +62,7 @@
   // =========================================================================
 
   class OutdoorThemeController {
-    constructor(storageKey = 'dualmark_theme') {
+    constructor(storageKey = 'dualmark_active_theme') {
       this.storageKey = storageKey;
       this.isOutdoor = false;
       this.listeners = [];
@@ -70,7 +70,7 @@
       // Check saved preference
       try {
         const saved = localStorage.getItem(this.storageKey);
-        if (saved === 'outdoor') {
+        if (saved === 'theme-outdoor' || saved === 'outdoor') {
           this.setOutdoor(true, false);
         }
       } catch (e) {}
@@ -88,7 +88,7 @@
 
       if (save) {
         try {
-          localStorage.setItem(this.storageKey, this.isOutdoor ? 'outdoor' : 'standard');
+          localStorage.setItem(this.storageKey, this.isOutdoor ? 'theme-outdoor' : 'theme-light');
         } catch (e) {}
       }
 

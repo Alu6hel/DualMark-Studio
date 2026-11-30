@@ -201,6 +201,14 @@
 
   var pendingExportConfirmAction = null;
   var pendingExportPayload = null;
+  var activePreviewBlobUrl = null;
+
+  function revokePreviewBlobUrl() {
+    if (activePreviewBlobUrl) {
+      try { URL.revokeObjectURL(activePreviewBlobUrl); } catch (e) {}
+      activePreviewBlobUrl = null;
+    }
+  }
 
   function actualShareBlob(content, filename, mimeType) {
     if (window.DualMarkApp && typeof window.DualMarkApp.actualShareBlob === 'function' && window.DualMarkApp.actualShareBlob !== actualShareBlob) {
@@ -321,11 +329,13 @@
     if (iconEl) iconEl.textContent = icon;
 
     // Populate preview container
+    revokePreviewBlobUrl();
     if (previewContainer) {
       if (typeof content === 'string' && (lowerName.endsWith('.svg') || content.trim().startsWith('<svg'))) {
         previewContainer.innerHTML = '<div style="background:#ffffff; border-radius:6px; padding:10px; display:flex; justify-content:center; align-items:center; max-height:160px; overflow:hidden;">' + content + '</div>';
       } else if (content instanceof Blob && (content.type === 'image/png' || lowerName.endsWith('.png'))) {
         var imgUrl = URL.createObjectURL(content);
+        activePreviewBlobUrl = imgUrl;
         previewContainer.innerHTML = '<div style="background:#1e293b; border-radius:6px; padding:10px; text-align:center;"><img src="' + imgUrl + '" style="max-height:140px; max-width:100%; object-fit:contain; border-radius:4px; box-shadow:0 2px 8px rgba(0,0,0,0.5);"></div>';
       } else if (lowerName.endsWith('.pdf')) {
         previewContainer.innerHTML = '<div style="color:var(--text-secondary); font-size:11px; line-height:1.5;">' +
@@ -465,6 +475,9 @@
 
       window.scrollTo({ top: 0, behavior: 'smooth' });
       if (window.DualMarkAudio) window.DualMarkAudio.click();
+      if (window.DualMarkRive && typeof window.DualMarkRive.setActiveTab === 'function') {
+        window.DualMarkRive.setActiveTab(targetId);
+      }
 
       // If switching to Clearance tab, re-render die-line canvas scale
       if (targetId === 'tab-clearance' && window.clearanceInspector) {
@@ -484,15 +497,18 @@
       });
     });
 
-    // Sound toggle
+    // Sound toggle with clear ON/OFF state pill
     var btnSound = document.getElementById('btn-sound');
     var soundIcon = document.getElementById('sound-icon');
+    var soundPill = document.getElementById('sound-state-pill');
     if (btnSound) {
       var updateSoundUi = function(muted) {
         if (soundIcon) {
           soundIcon.textContent = muted ? '🔇' : '🔊';
-        } else {
-          btnSound.innerHTML = '<span>' + (muted ? '🔇' : '🔊') + '</span> <span>Tactile Audio Feedback</span>';
+        }
+        if (soundPill) {
+          soundPill.textContent = muted ? 'OFF' : 'ON';
+          soundPill.classList.toggle('on', !muted);
         }
       };
       btnSound.addEventListener('click', function() {
@@ -503,10 +519,47 @@
       updateSoundUi(window.DualMarkAudio.isMuted());
     }
 
-    // Centralized Theme Manager (Obsidian, Mascot Safety Amber, Mascot Cyber Visor, Clean Room, Outdoor)
-    function applyTheme(themeKey) {
-      document.body.classList.remove('theme-light', 'theme-outdoor', 'theme-mascot-amber', 'theme-mascot-cyber');
-      var chosenTheme = themeKey || 'default';
+    // Secret Christmas Window Gate: December 1 through December 31 ONLY
+    function getEffectiveDate() {
+      if (typeof window.__dualmarkDateOverride === 'string' && window.__dualmarkDateOverride) {
+        var d = new Date(window.__dualmarkDateOverride);
+        if (!isNaN(d.getTime())) return d;
+      }
+      return new Date();
+    }
+
+    function isSecretChristmasWindow() {
+      var now = getEffectiveDate();
+      var m = now.getMonth(); // 11 = December
+      var day = now.getDate();
+      return (m === 11 && day >= 1 && day <= 31);
+    }
+
+    var THEME_META = {
+      'theme-light': { bg: '#F7F6F2', darkIcons: true, label: 'Warm Editorial Light' },
+      'default': { bg: '#0A0B0E', darkIcons: false, label: 'Obsidian Dark' },
+      'theme-mascot-amber': { bg: '#0A101D', darkIcons: false, label: 'Safety Amber' },
+      'theme-mascot-cyber': { bg: '#030A14', darkIcons: false, label: 'Cyber Visor' },
+      'theme-outdoor': { bg: '#FFFFFF', darkIcons: true, label: 'Outdoor High-Contrast' },
+      'theme-secret-christmas': { bg: '#06120E', darkIcons: false, label: '🎄 Winter Pine & Gold' }
+    };
+
+    // Centralized Theme Manager (Warm Editorial Light default, Obsidian, Amber, Cyber, Outdoor, Secret Christmas)
+    function applyTheme(themeKey, opts) {
+      opts = opts || {};
+      document.body.classList.remove(
+        'theme-light',
+        'theme-outdoor',
+        'theme-mascot-amber',
+        'theme-mascot-cyber',
+        'theme-secret-christmas'
+      );
+      var chosenTheme = themeKey || 'theme-light';
+      var inXmasWindow = isSecretChristmasWindow();
+
+      if (chosenTheme === 'theme-secret-christmas' && !inXmasWindow) {
+        chosenTheme = 'theme-light';
+      }
 
       if (chosenTheme === 'theme-mascot-amber' || chosenTheme === 'amber') {
         document.body.classList.add('theme-mascot-amber');
@@ -520,77 +573,96 @@
       } else if (chosenTheme === 'theme-outdoor' || chosenTheme === 'outdoor') {
         document.body.classList.add('theme-outdoor');
         chosenTheme = 'theme-outdoor';
+      } else if (chosenTheme === 'theme-secret-christmas' && inXmasWindow) {
+        document.body.classList.add('theme-secret-christmas');
+        chosenTheme = 'theme-secret-christmas';
       } else {
         chosenTheme = 'default';
       }
 
-      localStorage.setItem('dualmark_active_theme', chosenTheme);
-      localStorage.setItem('dualmark_theme', chosenTheme === 'theme-light' ? 'light' : 'dark');
-      localStorage.setItem('dualmark_outdoor', chosenTheme === 'theme-outdoor' ? 'true' : 'false');
+      // Sync HTML background & Android system bars
+      var meta = THEME_META[chosenTheme] || THEME_META['theme-light'];
+      document.documentElement.style.backgroundColor = meta.bg;
+      var metaTheme = document.querySelector('meta[name="theme-color"]');
+      if (metaTheme) metaTheme.setAttribute('content', meta.bg);
+      if (window.DualMarkBridge && typeof window.DualMarkBridge.setSystemBarTheme === 'function') {
+        try { window.DualMarkBridge.setSystemBarTheme(meta.bg, Boolean(meta.darkIcons)); } catch (e) {}
+      }
+
+      // Persist user preference cleanly without overwriting regular theme during auto-holiday activation
+      if (chosenTheme !== 'theme-secret-christmas') {
+        localStorage.setItem('dualmark_active_theme', chosenTheme);
+        localStorage.setItem('dualmark_theme', chosenTheme === 'theme-light' ? 'light' : 'dark');
+        localStorage.setItem('dualmark_outdoor', chosenTheme === 'theme-outdoor' ? 'true' : 'false');
+        if (opts.userInitiated && inXmasWindow) {
+          localStorage.setItem('dualmark_xmas_optout_year', String(getEffectiveDate().getFullYear()));
+        }
+      } else if (opts.userInitiated) {
+        localStorage.removeItem('dualmark_xmas_optout_year');
+      }
+
+      // Show secret Christmas swatch/badge ONLY during Dec 1 – Dec 31
+      var xmasSwatch = document.getElementById('btn-theme-christmas');
+      var xmasBadge = document.getElementById('badge-holiday-season');
+      if (xmasSwatch) xmasSwatch.style.display = inXmasWindow ? 'flex' : 'none';
+      if (xmasBadge) {
+        xmasBadge.classList.toggle('is-holiday-season', inXmasWindow);
+        xmasBadge.style.display = inXmasWindow ? 'inline-flex' : 'none';
+      }
 
       var selectTheme = document.getElementById('select-theme');
-      if (selectTheme) {
-        selectTheme.value = chosenTheme;
-      }
+      if (selectTheme) selectTheme.value = chosenTheme;
+
+      document.querySelectorAll('.theme-swatch-card').forEach(function(card) {
+        card.classList.toggle('active', card.getAttribute('data-theme-val') === chosenTheme);
+      });
 
       if (window.DualMarkLiveBackground) {
         window.DualMarkLiveBackground.setTheme(chosenTheme);
       }
+      if (window.DualMarkChameleon) {
+        window.DualMarkChameleon.setTheme(chosenTheme);
+        window.DualMarkChameleon.setChristmasMode(chosenTheme === 'theme-secret-christmas');
+      }
     }
 
-    // Initialize Active Theme on startup
-    var savedTheme = localStorage.getItem('dualmark_active_theme') ||
-      (localStorage.getItem('dualmark_theme') === 'light' ? 'theme-light' :
-      (localStorage.getItem('dualmark_outdoor') === 'true' ? 'theme-outdoor' : 'default'));
-    applyTheme(savedTheme);
+    window.DualMarkApp.applyTheme = applyTheme;
+    window.DualMarkApp.refreshSeasonalTheme = function() {
+      var now = getEffectiveDate();
+      var xmasOptOut = localStorage.getItem('dualmark_xmas_optout_year') === String(now.getFullYear());
+      var stored = localStorage.getItem('dualmark_active_theme');
+      if (isSecretChristmasWindow() && !xmasOptOut) {
+        applyTheme('theme-secret-christmas');
+      } else {
+        var fallback = (stored && stored !== 'theme-secret-christmas') ? stored : 'theme-light';
+        applyTheme(fallback);
+      }
+    };
 
-    // Theme selector dropdown
+    // Initialize Active Theme on startup (Warm Editorial Light default; auto Secret Christmas Dec 1–31)
+    window.DualMarkApp.refreshSeasonalTheme();
+
+    // Theme selector dropdown (hidden synced fallback)
     var selectThemeEl = document.getElementById('select-theme');
     if (selectThemeEl) {
-      selectThemeEl.value = savedTheme;
       selectThemeEl.addEventListener('change', function(e) {
-        applyTheme(e.target.value);
-        var labels = {
-          'default': 'Industrial Obsidian Theme',
-          'theme-mascot-amber': '🦺 Mascot Safety Amber Theme',
-          'theme-mascot-cyber': '🥽 Mascot Cyber Visor Theme',
-          'theme-light': 'Clean Room Light Theme',
-          'theme-outdoor': 'Outdoor High-Contrast Dock Mode'
-        };
-        showToast(labels[e.target.value] || 'Theme Updated');
+        applyTheme(e.target.value, { userInitiated: true });
+        var info = THEME_META[e.target.value];
+        showToast((info ? info.label : 'Theme') + ' Theme');
         if (window.DualMarkAudio) window.DualMarkAudio.click();
       });
     }
 
-    // Direct Mascot Theme Buttons
-    var btnThemeAmber = document.getElementById('btn-theme-amber');
-    if (btnThemeAmber) {
-      btnThemeAmber.addEventListener('click', function() {
-        applyTheme('theme-mascot-amber');
-        showToast('🦺 Mascot Safety Amber Theme');
+    // Visual Theme Swatch Grid Buttons
+    document.querySelectorAll('.theme-swatch-card').forEach(function(card) {
+      card.addEventListener('click', function() {
+        var val = card.getAttribute('data-theme-val') || 'theme-light';
+        applyTheme(val, { userInitiated: true });
+        var info = THEME_META[val];
+        showToast((info ? info.label : 'Theme') + ' Theme');
         if (window.DualMarkAudio) window.DualMarkAudio.click();
       });
-    }
-
-    var btnThemeCyber = document.getElementById('btn-theme-cyber');
-    if (btnThemeCyber) {
-      btnThemeCyber.addEventListener('click', function() {
-        applyTheme('theme-mascot-cyber');
-        showToast('🥽 Mascot Cyber Visor Theme');
-        if (window.DualMarkAudio) window.DualMarkAudio.click();
-      });
-    }
-
-    // Clean Room Light/Dark Theme toggle
-    var btnTheme = document.getElementById('btn-theme');
-    if (btnTheme) {
-      btnTheme.addEventListener('click', function() {
-        var isLight = document.body.classList.contains('theme-light');
-        applyTheme(isLight ? 'default' : 'theme-light');
-        showToast(!isLight ? _t('toast.theme_clean_room', null, 'Clean Room Light Theme') : _t('toast.theme_obsidian', null, 'Industrial Obsidian Theme'));
-        if (window.DualMarkAudio) window.DualMarkAudio.click();
-      });
-    }
+    });
 
     // Commercial Licensing & Editions Modal
     var btnLicensing = document.getElementById('btn-licensing');
@@ -748,17 +820,6 @@
       });
     }
 
-    // High-Contrast Outdoor Loading Dock Theme
-    var btnOutdoor = document.getElementById('btn-outdoor');
-    if (btnOutdoor) {
-      btnOutdoor.addEventListener('click', function() {
-        var isOutdoor = document.body.classList.contains('theme-outdoor');
-        applyTheme(isOutdoor ? 'default' : 'theme-outdoor');
-        showToast(!isOutdoor ? _t('toast.theme_outdoor', null, 'High-Contrast Outdoor Theme') : _t('toast.theme_standard', null, 'Standard Dark Theme'));
-        if (window.DualMarkAudio) window.DualMarkAudio.click();
-      });
-    }
-
     // Sanitized System Diagnostics Export
     var btnDiagnostics = document.getElementById('btn-diagnostics');
     if (btnDiagnostics) {
@@ -774,16 +835,28 @@
     var sheetQuickSettings = document.getElementById('sheet-quick-settings');
     var btnCloseSettings = document.getElementById('btn-close-settings');
 
+    function setSettingsDrawerOpen(open) {
+      if (!sheetQuickSettings) return;
+      sheetQuickSettings.style.display = open ? 'flex' : 'none';
+      document.body.style.overflow = open ? 'hidden' : '';
+      if (window.DualMarkRive && typeof window.DualMarkRive.resumePreview === 'function') {
+        window.DualMarkRive.resumePreview(open);
+      }
+      if (window.DualMarkChameleon && typeof window.DualMarkChameleon.checkAutoDodge === 'function') {
+        window.DualMarkChameleon.checkAutoDodge();
+      }
+    }
+
     if (btnQuickSettings && sheetQuickSettings) {
       btnQuickSettings.addEventListener('click', function() {
-        sheetQuickSettings.style.display = 'flex';
+        setSettingsDrawerOpen(true);
         if (window.DualMarkAudio) window.DualMarkAudio.click();
       });
     }
 
     if (btnCloseSettings && sheetQuickSettings) {
       btnCloseSettings.addEventListener('click', function() {
-        sheetQuickSettings.style.display = 'none';
+        setSettingsDrawerOpen(false);
         if (window.DualMarkAudio) window.DualMarkAudio.click();
       });
     }
@@ -791,42 +864,82 @@
     if (sheetQuickSettings) {
       sheetQuickSettings.addEventListener('click', function(e) {
         if (e.target === sheetQuickSettings) {
-          sheetQuickSettings.style.display = 'none';
+          setSettingsDrawerOpen(false);
         }
       });
     }
 
-    // Mascot Persona & Companion Selector in Workstation Settings
+    // Autonomous Free-Roaming Chameleon Mascot & Header Persona Selector
     var selectMascotStyle = document.getElementById('select-mascot-style');
     var canvasMascotPreview = document.getElementById('canvas-mascot-preview');
+    var badgeMascotStatus = document.getElementById('badge-mascot-status');
+    var mascotModeBtns = document.querySelectorAll('#mascot-mode-switch [data-mascot-mode]');
+
+    function syncMascotModeUi(mode) {
+      mascotModeBtns.forEach(function(b) {
+        b.classList.toggle('active', b.getAttribute('data-mascot-mode') === mode);
+      });
+      if (badgeMascotStatus) {
+        badgeMascotStatus.textContent = mode === 'roaming' ? 'Roaming' : (mode === 'docked' ? 'Docked' : 'Hidden');
+        badgeMascotStatus.className = 'badge ' + (mode === 'off' ? 'badge-secondary' : 'badge-emerald');
+      }
+    }
+
+    if (window.DualMarkChameleon && typeof window.DualMarkChameleon.init === 'function') {
+      window.DualMarkChameleon.init();
+      window.DualMarkChameleon.setTheme(document.body.classList.contains('theme-secret-christmas') ? 'theme-secret-christmas' : (localStorage.getItem('dualmark_active_theme') || 'theme-light'));
+      syncMascotModeUi(window.DualMarkChameleon.getMode());
+    }
+
+    mascotModeBtns.forEach(function(btn) {
+      btn.addEventListener('click', function() {
+        var mode = btn.getAttribute('data-mascot-mode');
+        if (window.DualMarkChameleon) {
+          window.DualMarkChameleon.setMode(mode);
+        }
+        if (window.DualMarkRive && typeof window.DualMarkRive.setMascotStyle === 'function') {
+          window.DualMarkRive.setMascotStyle(mode === 'off' ? 'mascot_off' : (selectMascotStyle ? selectMascotStyle.value : 'chameleon_chroma'));
+        }
+        syncMascotModeUi(mode);
+        var modeLabels = { roaming: '🦎 Chroma Free-Roaming Enabled', docked: '📌 Companion Docked in Header', off: 'Companion Hidden' };
+        showToast(modeLabels[mode] || 'Mascot Updated');
+        if (window.DualMarkAudio) window.DualMarkAudio.click();
+      });
+    });
 
     if (window.DualMarkRive) {
       if (selectMascotStyle) {
-        var currentMascotStyle = window.DualMarkRive.getMascotStyle() || 'marky_scanner';
+        var currentMascotStyle = window.DualMarkRive.getMascotStyle() || 'chameleon_chroma';
         selectMascotStyle.value = currentMascotStyle;
 
         selectMascotStyle.addEventListener('change', function(e) {
           var chosenStyle = e.target.value;
           window.DualMarkRive.setMascotStyle(chosenStyle);
-          if (chosenStyle === 'specialist_avatar') {
-            applyTheme('theme-mascot-amber');
-          } else if (chosenStyle === 'cyber_reticle') {
-            applyTheme('theme-mascot-cyber');
+          if (chosenStyle === 'mascot_off' && window.DualMarkChameleon) {
+            window.DualMarkChameleon.setMode('off');
+            syncMascotModeUi('off');
+          } else if (chosenStyle === 'chameleon_chroma' && window.DualMarkChameleon && window.DualMarkChameleon.getMode() === 'off') {
+            window.DualMarkChameleon.setMode('roaming');
+            syncMascotModeUi('roaming');
           }
           var styleNames = {
-            marky_scanner: '🤖 Marky Bot (Cybernetic Assistant)',
+            chameleon_chroma: '🦎 Chroma Chameleon',
+            marky_scanner: '🤖 Marky Bot',
             cyber_reticle: '🎯 Optical Reticle HUD',
             minimal_pulse: '💡 Cleanroom Status LED',
             specialist_avatar: '👷 Packaging Specialist',
-            mascot_off: '🚫 Disabled (Minimalist)'
+            mascot_off: '🚫 Disabled'
           };
-          showToast('Mascot updated: ' + (styleNames[chosenStyle] || chosenStyle));
+          showToast('Companion updated: ' + (styleNames[chosenStyle] || chosenStyle));
           if (window.DualMarkAudio) window.DualMarkAudio.click();
         });
       }
 
       if (canvasMascotPreview && typeof window.DualMarkRive.initMascotPreview === 'function') {
         window.DualMarkRive.initMascotPreview('canvas-mascot-preview');
+        if (typeof window.DualMarkRive.resumePreview === 'function') {
+          window.DualMarkRive.resumePreview(false);
+        }
       }
     }
 
@@ -838,6 +951,7 @@
     var btnExportCancelX = document.getElementById('btn-export-cancel-x');
 
     function closeExportModal() {
+      revokePreviewBlobUrl();
       if (modalExportConfirm) modalExportConfirm.style.display = 'none';
       pendingExportConfirmAction = null;
       pendingExportPayload = null;
@@ -945,6 +1059,8 @@
         if (el && el.style.display && el.style.display !== 'none') {
           if (overlayIds[i] === 'modal-export-confirm') {
             closeExportModal();
+          } else if (overlayIds[i] === 'sheet-quick-settings') {
+            setSettingsDrawerOpen(false);
           } else {
             el.style.display = 'none';
           }
@@ -1121,9 +1237,9 @@
     function update2D() {
       var symbology = symbologySelect ? symbologySelect.value : 'QR';
       if (badge2dStandard) {
-        if (symbology === 'DataMatrix') badge2dStandard.textContent = 'ISO/IEC 16022 (ECC 200)';
-        else if (symbology === 'DotCode') badge2dStandard.textContent = 'ISO/IEC 20835 (DotCode)';
-        else badge2dStandard.textContent = 'ISO/IEC 18004 (QR Code)';
+        if (symbology === 'DataMatrix') badge2dStandard.textContent = 'GS1 DataMatrix';
+        else if (symbology === 'DotCode') badge2dStandard.textContent = 'GS1 DotCode';
+        else badge2dStandard.textContent = 'GS1 QR';
       }
       if (window.clearanceInspector && typeof window.clearanceInspector.setSymbologyLabels === 'function') {
         window.clearanceInspector.setSymbologyLabels(typeSelect ? typeSelect.value : 'UPC-A', symbology);
@@ -1718,16 +1834,25 @@
         window.DualMarkRive.triggerClearanceUpdate(distVal, metrics.isCompliant, false);
       }
       var tab1Pill = document.getElementById('tab1-clearance-pill');
+      var tab1PillText = document.getElementById('tab1-clearance-text');
+      var caliperBtn = document.getElementById('btn-proof-caliper');
+      var caliperBadge = document.getElementById('proof-caliper-badge');
+      var setTab1PillText = function(txt) {
+        if (tab1PillText) tab1PillText.textContent = txt;
+        else if (tab1Pill) tab1Pill.textContent = txt;
+      };
       if (metrics.impossibleFit) {
         statusBox.className = 'status-meter fail';
         var headNarrow = (window.DualMarkI18n ? window.DualMarkI18n.t('clearance.status_violation_head') : 'IMPOSSIBLE FIT (PACKAGE TOO NARROW)');
         var subNarrow = (window.DualMarkI18n ? window.DualMarkI18n.t('clearance.status_violation_sub') : 'Package width cannot fit 50mm clearance.');
-        statusText.innerHTML = '<span>⚠</span> <span>' + headNarrow + '</span>';
+        statusText.innerHTML = '<span>⚠</span> <span>' + escapeHtml(headNarrow) + '</span>';
         statusSub.textContent = subNarrow;
         if (tab1Pill) {
           tab1Pill.className = 'badge badge-danger';
-          tab1Pill.textContent = '⚠ <50mm';
+          setTab1PillText('⚠ <50mm');
         }
+        if (caliperBtn) caliperBtn.classList.add('violation');
+        if (caliperBadge) caliperBadge.innerHTML = '&lt;50mm<br><small>Too Narrow</small>';
         if (lastComplianceState !== false) {
           window.DualMarkAudio.warningBuzz();
         }
@@ -1736,12 +1861,14 @@
         statusBox.className = 'status-meter pass';
         var headPass = (window.DualMarkI18n ? window.DualMarkI18n.t('clearance.status_compliant_head') : 'COMPLIANT (≥ 50.0 mm)');
         var subPass = (window.DualMarkI18n ? window.DualMarkI18n.t('clearance.status_compliant_sub') : 'Edge-to-edge optical clearance satisfies Sunrise 2027 retail pass-rate requirements (' + metrics.marginDeltaMm + ' mm safety margin).');
-        statusText.innerHTML = '<span>✓</span> <span>' + headPass + '</span>';
+        statusText.innerHTML = '<span>✓</span> <span>' + escapeHtml(headPass) + '</span>';
         statusSub.textContent = subPass;
         if (tab1Pill) {
           tab1Pill.className = 'badge badge-emerald';
-          tab1Pill.textContent = '⚡ ' + metrics.edgeDistanceMm + ' mm (' + _t('meter.pass', null, 'PASS: ≥ 50mm') + ')';
+          setTab1PillText('✓ ' + metrics.edgeDistanceMm + ' mm (' + _t('meter.pass', null, 'PASS: ≥ 50mm') + ')');
         }
+        if (caliperBtn) caliperBtn.classList.remove('violation');
+        if (caliperBadge) caliperBadge.innerHTML = escapeHtml(String(metrics.edgeDistanceMm)) + 'mm<br><small>Verified</small>';
         if (lastComplianceState === false) {
           window.DualMarkAudio.successChime();
         }
@@ -1750,18 +1877,27 @@
         statusBox.className = 'status-meter fail';
         var headFail = (window.DualMarkI18n ? window.DualMarkI18n.t('clearance.status_violation_head') : 'VIOLATION (< 50.0 mm COLLISION RISK)');
         var subFail = (window.DualMarkI18n ? window.DualMarkI18n.t('clearance.status_violation_sub') : 'Risk of POS scanner laser-grid cross-talk. Deficit: ' + Math.abs(metrics.marginDeltaMm) + ' mm below 50mm standard.');
-        statusText.innerHTML = '<span>⚠</span> <span>' + headFail + '</span>';
+        statusText.innerHTML = '<span>⚠</span> <span>' + escapeHtml(headFail) + '</span>';
         statusSub.textContent = subFail;
         if (tab1Pill) {
           tab1Pill.className = 'badge badge-danger';
-          tab1Pill.textContent = '⚠ ' + metrics.edgeDistanceMm + ' mm (' + _t('meter.violation', null, 'VIOLATION < 50mm') + ')';
+          setTab1PillText('⚠ ' + metrics.edgeDistanceMm + ' mm (' + _t('meter.violation', null, 'VIOLATION < 50mm') + ')');
         }
+        if (caliperBtn) caliperBtn.classList.add('violation');
+        if (caliperBadge) caliperBadge.innerHTML = escapeHtml(String(metrics.edgeDistanceMm)) + 'mm<br><small>&lt;50mm</small>';
         if (lastComplianceState === true) {
           window.DualMarkAudio.warningBuzz();
         }
         lastComplianceState = false;
       }
     });
+
+    var btnProofCaliper = document.getElementById('btn-proof-caliper');
+    if (btnProofCaliper) {
+      btnProofCaliper.addEventListener('click', function() {
+        if (typeof window.switchTab === 'function') window.switchTab('tab-clearance');
+      });
+    }
 
     var customWInput = document.getElementById('clearance-custom-w');
     var customHInput = document.getElementById('clearance-custom-h');
@@ -2939,22 +3075,23 @@
         var tr = document.createElement('tr');
         var sig = rec.part11Signature || rec.signature;
         var sigBadge = sig
-          ? '<span class="badge badge-green" title="' + (sig.auditorName || sig.signerName || 'Signed') + '">✓ ECDSA P-256</span>'
+          ? '<span class="badge badge-green" title="' + escapeHtml(sig.auditorName || sig.signerName || 'Signed') + '">✓ ECDSA P-256</span>'
           : '<span class="badge badge-cyan" style="opacity:0.6;">' + escapeHtml(_t('fsma.badge_unsigned', null, 'Unsigned')) + '</span>';
 
+        var safeRecId = escapeHtml(rec.id);
         tr.innerHTML = [
-          '<td><strong>' + rec.id + '</strong></td>',
-          '<td>' + rec.eventType + '</td>',
-          '<td><span class="badge badge-cyan">' + rec.tlc + '</span></td>',
-          '<td><small style="color:var(--text-secondary);">' + (rec.inputTlc || '—') + '</small></td>',
-          '<td>' + rec.gtin + '</td>',
-          '<td>' + new Date(rec.recordedAt).toLocaleString() + '</td>',
-          '<td><small style="font-family:monospace; color:#38BDF8;">' + (rec.sha256 ? rec.sha256.substring(0, 16) : '') + '...</small></td>',
+          '<td><strong>' + safeRecId + '</strong></td>',
+          '<td>' + escapeHtml(rec.eventType) + '</td>',
+          '<td><span class="badge badge-cyan">' + escapeHtml(rec.tlc) + '</span></td>',
+          '<td><small style="color:var(--text-secondary);">' + escapeHtml(rec.inputTlc || '—') + '</small></td>',
+          '<td>' + escapeHtml(rec.gtin) + '</td>',
+          '<td>' + escapeHtml(new Date(rec.recordedAt).toLocaleString()) + '</td>',
+          '<td><small style="font-family:monospace; color:var(--cyan);">' + escapeHtml(rec.sha256 ? rec.sha256.substring(0, 16) : '') + '...</small></td>',
           '<td>' + sigBadge + '</td>',
           '<td>' +
-            '<button class="btn btn-secondary btn-sm pdf-btn" data-id="' + rec.id + '">' + escapeHtml(_t('fsma.btn_pdf', null, '📄 PDF Dossier')) + '</button> ' +
-            '<button class="btn btn-secondary btn-sm share-btn" data-id="' + rec.id + '">' + escapeHtml(_t('fsma.btn_share', null, '📤 Share')) + '</button> ' +
-            '<button class="btn btn-danger btn-sm del-btn" data-id="' + rec.id + '">×</button>' +
+            '<button class="btn btn-secondary btn-sm pdf-btn" data-id="' + safeRecId + '">' + escapeHtml(_t('fsma.btn_pdf', null, '📄 PDF Dossier')) + '</button> ' +
+            '<button class="btn btn-secondary btn-sm share-btn" data-id="' + safeRecId + '">' + escapeHtml(_t('fsma.btn_share', null, '📤 Share')) + '</button> ' +
+            '<button class="btn btn-danger btn-sm del-btn" data-id="' + safeRecId + '">×</button>' +
           '</td>'
         ].join('');
         tableBody.appendChild(tr);
