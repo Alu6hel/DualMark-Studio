@@ -328,27 +328,60 @@ const DualMarkIsoVerifier = (() => {
       const symbolW = maxX - minX + 1;
       const symbolH = maxY - minY + 1;
 
-      // 2. Estimate Module Grid Density via Edge Transition Frequency
+      // 2. Estimate Exact Module Pitch & Matrix Size N from Run-Length Mode
+      const runCounts = {};
+      const sampleYs = [
+        minY + Math.floor(symbolH * 0.15),
+        minY + Math.floor(symbolH * 0.35),
+        Math.floor((minY + maxY) / 2),
+        minY + Math.floor(symbolH * 0.65),
+        minY + Math.floor(symbolH * 0.85)
+      ];
+      for (const sy of sampleYs) {
+        if (sy < minY || sy > maxY) continue;
+        let runLen = 1;
+        let prev = lumGrid[sy * w + minX] < globalThreshold ? 1 : 0;
+        for (let x = minX + 1; x <= maxX; x++) {
+          const cur = lumGrid[sy * w + x] < globalThreshold ? 1 : 0;
+          if (cur === prev) {
+            runLen++;
+          } else {
+            if (runLen >= 2 && runLen <= Math.floor(symbolW / 10)) {
+              runCounts[runLen] = (runCounts[runLen] || 0) + 1;
+            }
+            prev = cur;
+            runLen = 1;
+          }
+        }
+      }
+
+      // Find smallest frequent run length (true 1-module pitch)
+      const candidates = Object.keys(runCounts).map(Number).sort((a, b) => a - b);
+      let estPitch = 0;
+      if (candidates.length > 0) {
+        const maxFreq = Math.max(...candidates.map(k => runCounts[k]));
+        for (const cand of candidates) {
+          if (runCounts[cand] >= Math.max(2, maxFreq * 0.25)) {
+            estPitch = cand;
+            break;
+          }
+        }
+        if (!estPitch) estPitch = candidates[0];
+      }
+
       const midY = Math.floor((minY + maxY) / 2);
-      let xTransitions = 0;
-      for (let x = minX; x < maxX; x++) {
-        const v1 = lumGrid[midY * w + x] < globalThreshold ? 1 : 0;
-        const v2 = lumGrid[midY * w + (x + 1)] < globalThreshold ? 1 : 0;
-        if (v1 !== v2) xTransitions++;
+      let N;
+      if (estPitch >= 2) {
+        N = Math.max(10, Math.min(80, Math.round(symbolW / estPitch)));
+      } else {
+        let xTransitions = 0;
+        for (let x = minX; x < maxX; x++) {
+          const v1 = lumGrid[midY * w + x] < globalThreshold ? 1 : 0;
+          const v2 = lumGrid[midY * w + (x + 1)] < globalThreshold ? 1 : 0;
+          if (v1 !== v2) xTransitions++;
+        }
+        N = Math.max(14, Math.min(60, Math.round(xTransitions * 1.35)));
       }
-
-      const midX = Math.floor((minX + maxX) / 2);
-      let yTransitions = 0;
-      for (let y = minY; y < maxY; y++) {
-        const v1 = lumGrid[y * w + midX] < globalThreshold ? 1 : 0;
-        const v2 = lumGrid[(y + 1) * w + midX] < globalThreshold ? 1 : 0;
-        if (v1 !== v2) yTransitions++;
-      }
-
-      // Estimate matrix size N
-      const estimatedCols = Math.max(14, Math.min(60, Math.round(xTransitions * 1.35)));
-      const estimatedRows = Math.max(14, Math.min(60, Math.round(yTransitions * 1.35)));
-      const N = Math.max(estimatedCols, estimatedRows);
 
       const moduleW = symbolW / N;
       const moduleH = symbolH / N;

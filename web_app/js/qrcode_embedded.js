@@ -31,8 +31,9 @@
     },
     make: function() {
       if (this.typeNumber < 1) {
+        var maxVer = Math.floor(QRRSBlock.RS_BLOCK_TABLE.length / 4);
         var typeNumber = 1;
-        for (; typeNumber < 40; typeNumber++) {
+        for (; typeNumber < maxVer; typeNumber++) {
           var rsBlocks = QRRSBlock.getRSBlocks(typeNumber, this.errorCorrectionLevel);
           var buffer = new QRBitBuffer();
           for (var i = 0; i < this.dataList.length; i++) {
@@ -265,7 +266,10 @@
     return data;
   };
 
+  // Format-info 2-bit EC indicator (ISO/IEC 18004 Table 12): L=01, M=00, Q=11, H=10
   var QRErrorCorrectionLevel = { L: 1, M: 0, Q: 3, H: 2 };
+  // RS_BLOCK_TABLE row order per version is strictly [L, M, Q, H] -> 0, 1, 2, 3
+  var QR_RS_TABLE_INDEX = { L: 0, M: 1, Q: 2, H: 3 };
   var QRMode = { MODE_NUMBER: 1, MODE_ALPHA_NUM: 2, MODE_8BIT_BYTE: 4, MODE_KANJI: 8 };
 
   function QR8bitByte(data) {
@@ -359,7 +363,8 @@
   };
 
   QRRSBlock.getRsBlockTable = function(typeNumber, errorCorrectionLevel) {
-    var ecIndex = QRErrorCorrectionLevel[errorCorrectionLevel];
+    var ecIndex = QR_RS_TABLE_INDEX[errorCorrectionLevel];
+    if (ecIndex === undefined) ecIndex = 1;
     var offset = (typeNumber - 1) * 4 + ecIndex;
     return QRRSBlock.RS_BLOCK_TABLE[offset];
   };

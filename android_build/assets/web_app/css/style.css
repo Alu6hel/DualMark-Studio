@@ -1273,17 +1273,63 @@ input:focus, select:focus, textarea:focus {
   position: relative;
   width: 100%;
   max-width: 600px;
+  min-height: 215px;
+  aspect-ratio: 16 / 10;
   margin: 0 auto;
   border-radius: 12px;
   overflow: hidden;
-  background: #000000;
+  background: #0B1220;
   border: 1px solid var(--border-color);
+  display: flex;
+  align-items: center;
+  justify-content: center;
 }
 
-.video-scanner-wrap video, .video-scanner-wrap canvas {
+.video-scanner-wrap video {
   width: 100%;
-  height: auto;
+  height: 100%;
+  object-fit: cover;
   display: block;
+}
+
+.video-scanner-wrap canvas {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: block;
+}
+
+.scanner-formats-strip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: 8px;
+  padding: 6px 10px;
+  border-radius: 8px;
+  background: var(--bg-secondary);
+  border: 1px solid var(--border-color);
+  font-size: 10px;
+  font-family: var(--font-mono);
+  color: var(--text-secondary);
+}
+
+.scanner-formats-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-weight: 700;
+  color: var(--emerald);
+  white-space: nowrap;
+}
+
+.scanner-formats-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--emerald);
+  box-shadow: 0 0 8px rgba(16, 185, 129, 0.7);
 }
 
 /* Toast Message */
@@ -1957,8 +2003,8 @@ body.theme-light .segmented-item.active {
   position: fixed;
   top: 0;
   left: 0;
-  width: 74px;
-  height: 56px;
+  width: 78px;
+  height: 78px;
   pointer-events: auto;
   cursor: grab;
   touch-action: none;

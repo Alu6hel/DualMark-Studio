@@ -61,10 +61,16 @@
       if (window.DualMarkDB) {
         window.DualMarkDB.getAll('fsma_records').then(function(records) {
           if (records && records.length > 0) {
-            records.sort(function(a, b) {
-              return new Date(b.recordedAt) - new Date(a.recordedAt);
+            var validRecords = records.filter(function(r) {
+              return r && typeof r === 'object' && typeof r.id === 'string' && r.id.length > 0 && typeof r.sha256 === 'string';
             });
-            self.records = records;
+            validRecords.sort(function(a, b) {
+              return new Date(b.recordedAt || 0) - new Date(a.recordedAt || 0);
+            });
+            self.records = validRecords;
+            if (typeof window.refreshFsmaTable === 'function') {
+              window.refreshFsmaTable();
+            }
           } else if (self.records.length > 0) {
             self.records.forEach(function(rec) {
               window.DualMarkDB.put('fsma_records', rec);
@@ -141,7 +147,7 @@
     verifyLedgerChain: async function() {
       var total = this.records.length;
       if (total === 0) {
-        return { valid: true, totalRecords: 0, verifiedHashes: 0, signedRecords: 0, verifiedSignatures: 0, issues: [] };
+        return { valid: true, totalRecords: 0, verifiedHashes: 0, verifiedCount: 0, signedRecords: 0, verifiedSignatures: 0, signedCount: 0, issues: [] };
       }
       var verifiedHashes = 0;
       var signedRecords = 0;
@@ -195,8 +201,10 @@
         valid: issues.length === 0,
         totalRecords: total,
         verifiedHashes: verifiedHashes,
+        verifiedCount: verifiedHashes,
         signedRecords: signedRecords,
         verifiedSignatures: verifiedSignatures,
+        signedCount: verifiedSignatures,
         issues: issues
       };
     },

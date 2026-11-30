@@ -1195,7 +1195,7 @@
     },
 
     setActiveTab: function(tabId) {
-      this._activeTab = tabId || 'tab-synth';
+      this._activeTab = tabId || 'tab-scanner';
       var mapping = {
         clearance: 'tab-clearance',
         scanner: 'tab-scanner',
@@ -1267,6 +1267,8 @@
         };
       }
       if (typeof document !== 'undefined') {
+        var initialActive = document.querySelector('.tab-pane.active');
+        this.setActiveTab(initialActive ? initialActive.id : 'tab-scanner');
         var selfEngine = this;
         document.addEventListener('visibilitychange', function() {
           for (var k in selfEngine.instances) {
